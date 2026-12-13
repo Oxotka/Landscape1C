@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const ROOT = path.join(__dirname, "..");
-const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const fields = ["maturity", "roles", "contexts", "category", "subcategory", "license", "origin", "availability", "description", "why", "start", "homepage", "repo", "analogs", "depends", "hidden", "hiddenReason", "logo", "logoInvert"];
 function readData(source, name) {
     const body = source.replace(/^(?:[ \t]*\/\/[^\n]*\n)*\s*/, "").trim();
@@ -74,17 +73,18 @@ function applyReasons(events, reasons) {
     }
     return events.filter((event) => !omitted.has(event.date + "\n" + event.name));
 }
-if (require.main === module) {
+function generateHistory(root, ifAvailable = false) {
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     let inRepository = false;
     try {
         inRepository = git("rev-parse", "--is-inside-work-tree").trim() === "true";
     } catch (error) {
-        if (!process.argv.includes("--if-available")) throw error;
+        if (!ifAvailable) throw error;
     }
-    if (!inRepository && process.argv.includes("--if-available")) {
-        if (!fs.existsSync(path.join(ROOT, "app/changes.js"))) throw new Error("Нет сохраненной истории изменений");
+    if (!inRepository && ifAvailable) {
+        if (!fs.existsSync(path.join(root, "app/changes.js"))) throw new Error("Нет сохраненной истории изменений");
         console.warn("Git недоступен: используется сохраненная история изменений");
-        process.exit(0);
+        return;
     }
     if (git("rev-parse", "--is-shallow-repository").trim() === "true") throw new Error("Нужна полная история Git: выполните git fetch --unshallow");
     const commits = git("log", "--reverse", "--first-parent", "--format=%H %cs", "--", "app/data.js").trim().split("\n");
@@ -93,16 +93,16 @@ if (require.main === module) {
         return { date, items: readData(git("show", `${hash}:app/data.js`), "LANDSCAPE").items };
     });
     // Незакоммиченные содержательные правки также видны в локальном прототипе.
-    const current = readData(fs.readFileSync(path.join(ROOT, "app/data.js"), "utf8"), "LANDSCAPE").items;
+    const current = readData(fs.readFileSync(path.join(root, "app/data.js"), "utf8"), "LANDSCAPE").items;
     if (JSON.stringify(current) !== JSON.stringify(snapshots.at(-1).items)) {
         const now = new Date();
         const date = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
         snapshots.push({ date, items: current });
     }
-    const reasonsPath = path.join(ROOT, "data/change-reasons.json");
+    const reasonsPath = path.join(root, "data/change-reasons.json");
     const reasons = fs.existsSync(reasonsPath) ? JSON.parse(fs.readFileSync(reasonsPath, "utf8")) : [];
     const events = applyReasons(collect(snapshots), reasons);
-    const output = path.join(ROOT, "app/changes.js");
+    const output = path.join(root, "app/changes.js");
     const saved = fs.existsSync(output)
         ? readData(fs.readFileSync(output, "utf8"), "LANDSCAPE_CHANGES")
         : undefined;
@@ -111,4 +111,5 @@ if (require.main === module) {
     }
     console.log(`История: ${events.length} событий из ${commits.length} версий каталога`);
 }
-module.exports = { collect, applyReasons, readData };
+if (require.main === module) generateHistory(ROOT, process.argv.includes("--if-available"));
+module.exports = { collect, applyReasons, readData, generateHistory };
