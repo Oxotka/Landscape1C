@@ -12,7 +12,7 @@ const OUT = path.join(ROOT, "app", "repostats.js");
 
 global.window = {};
 require(path.join(ROOT, "app", "data.js"));
-const items = window.LANDSCAPE.items.filter((i) => i.repo);
+const items = global.window.LANDSCAPE.items.filter((i) => i.repo);
 
 function githubToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;

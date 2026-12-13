@@ -1,0 +1,11 @@
+{
+  "name": "landscape1c",
+  "private": true,
+  "scripts": {
+    "lint": "eslint \"app/**/*.js\" \"bot/**/*.js\" \"scripts/**/*.js\" \"tests/**/*.js\" promo/genqr.js"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "globals": "16.4.0"
+  }
+}

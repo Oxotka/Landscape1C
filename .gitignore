@@ -36,3 +36,6 @@ bot/RUNBOOK.local.md
 
 # Локальные git worktree для изолированной реализации планов
 .worktrees/
+
+# Зависимости локального статического анализа
+/node_modules/
