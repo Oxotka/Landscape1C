@@ -1,4 +1,4 @@
-# Юнит systemd для MAX-бота опроса (docs/superpowers/specs/2026-08-13-max-bot-design.md).
+# Юнит systemd для MAX-бота опроса (docs/archive/development/specs/2026-08-13-max-bot-design.md).
 # Установка: скопировать в /etc/systemd/system/stateof1c-max.service,
 # токен и секрет вебхука — в /etc/stateof1c.env (MAX_BOT_TOKEN=...,
 # MAX_WEBHOOK_SECRET=...), рядом с BOT_TOKEN телеграм-бота.

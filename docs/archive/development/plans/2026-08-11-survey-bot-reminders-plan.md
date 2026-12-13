@@ -1,6 +1,6 @@
 # Напоминания брошенным сессиям опроса — Implementation Plan
 
-> **Архив реализации; статус на 05.09.2026.** Напоминания реализованы; `remind.js` поддерживает Telegram и MAX через `--platform`. Фактические отправки и расписание проверяются на сервере. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../TZ.md), §13 и §15.
+> **Архив реализации; статус на 05.09.2026.** Напоминания реализованы; `remind.js` поддерживает Telegram и MAX через `--platform`. Фактические отправки и расписание проверяются на сервере. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../README.md), §13 и §15.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** Node.js (только stdlib, без зависимостей), Telegram Bot API напрямую через `https`.
 
-Спека: [`docs/superpowers/specs/2026-08-11-survey-bot-reminders-design.md`](../specs/2026-08-11-survey-bot-reminders-design.md).
+Спека: [`docs/archive/development/specs/2026-08-11-survey-bot-reminders-design.md`](../specs/2026-08-11-survey-bot-reminders-design.md).
 
 ## Global Constraints
 

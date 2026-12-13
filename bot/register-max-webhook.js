@@ -5,7 +5,7 @@ const { api } = require("./lib/max.js");
 
 // Порт — обязательно 443 (без явного :8443): MAX доставляет вебхуки только
 // на него, вопреки документации (проверено на живом прогоне 14.08.2026,
-// см. docs/superpowers/specs/2026-08-13-max-bot-design.md)
+// см. docs/archive/development/specs/2026-08-13-max-bot-design.md)
 const URL = "https://max-bot.landscape1c.ru/webhook";
 const SECRET = process.env.MAX_WEBHOOK_SECRET;
 if (!SECRET) {

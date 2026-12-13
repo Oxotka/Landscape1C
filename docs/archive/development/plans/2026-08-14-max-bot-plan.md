@@ -1,6 +1,6 @@
 # Бот опроса в MAX — Implementation Plan
 
-> **Архив реализации; статус на 05.09.2026.** MAX-бот реализован и участвует в текущей волне вместе с Telegram. Живой прогон описан в конце плана; `--platform` в remind/notify и документация MAX тоже уже реализованы. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../TZ.md), §13 и §15.
+> **Архив реализации; статус на 05.09.2026.** MAX-бот реализован и участвует в текущей волне вместе с Telegram. Живой прогон описан в конце плана; `--platform` в remind/notify и документация MAX тоже уже реализованы. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../README.md), §13 и §15.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -17,7 +17,7 @@
 - Комментарии — только когда неочевидно «почему» (правило проекта, `AGENTS.md`), без описания «что».
 - Форматирование — Prettier, `tabWidth: 4` (`npx prettier --write <файл>` после правок `.js`).
 - Не трогать `xray.service` на VPS (194.87.62.61) — личный VPN на порту 443, MAX-вебхук идёт на 8443 через уже настроенный nginx.
-- Спека: `docs/superpowers/specs/2026-08-13-max-bot-design.md` — при расхождении плана со спекой ориентир — спека.
+- Спека: `docs/archive/development/specs/2026-08-13-max-bot-design.md` — при расхождении плана со спекой ориентир — спека.
 
 ---
 
@@ -96,7 +96,7 @@ const uid = (id) =>
 
 - [ ] **Step 2: Проставлять `platform` в каждой записи ответа**
 
-Спека (`docs/superpowers/specs/2026-08-13-max-bot-design.md`, раздел
+Спека (`docs/archive/development/specs/2026-08-13-max-bot-design.md`, раздел
 «Хранилище») требует поле `platform` в каждой записи `answers.jsonl` —
 `bot.js`-функция `record()` сама его не знает и не должна: добавить
 прямо в `saveAnswer`, единственном месте записи журнала.
@@ -1100,7 +1100,7 @@ git commit -m "Бот: транспорт MAX (lib/max.js) по документ
 
 ```js
 // Вебхук-приёмник MAX. За nginx (TLS-терминатор на 8443, см.
-// docs/superpowers/specs/2026-08-13-max-bot-design.md) — сам процесс
+// docs/archive/development/specs/2026-08-13-max-bot-design.md) — сам процесс
 // слушает голый HTTP на 127.0.0.1:3001. Проверяет секрет вебхука
 // (X-Max-Bot-Api-Secret, см. POST /subscriptions), логирует сырые
 // события — на этом этапе (Task 8) ещё не переводит их в вызовы
@@ -1236,7 +1236,7 @@ Expected: строки `MAX update: {...}` с реальным JSON для `mess
 
 - [ ] **Step 3: По реальному payload дописать перевод события в `bot/bot-max.js`**
 
-Опираясь на JSON из Step 2 (структура `update.message`/`update.callback` — то, что не публикует документация), заменить в `bot/bot-max.js` блок `console.log("MAX update: ...")` на реальный вызов `onMessage`/`onCallback` с конвертацией в telegram-подобный конверт, который они ожидают (см. `docs/superpowers/specs/2026-08-13-max-bot-design.md`, раздел «Архитектура»):
+Опираясь на JSON из Step 2 (структура `update.message`/`update.callback` — то, что не публикует документация), заменить в `bot/bot-max.js` блок `console.log("MAX update: ...")` на реальный вызов `onMessage`/`onCallback` с конвертацией в telegram-подобный конверт, который они ожидают (см. `docs/archive/development/specs/2026-08-13-max-bot-design.md`, раздел «Архитектура»):
 
 ```js
 const { onMessage, onCallback } = require("./bot.js");
@@ -1270,7 +1270,7 @@ res.end();
 Создать `bot/deploy/stateof1c-max.service` (по образцу `bot/deploy/stateof1c.service`):
 
 ```ini
-# Юнит systemd для MAX-бота опроса (docs/superpowers/specs/2026-08-13-max-bot-design.md).
+# Юнит systemd для MAX-бота опроса (docs/archive/development/specs/2026-08-13-max-bot-design.md).
 # Установка: скопировать в /etc/systemd/system/stateof1c-max.service,
 # токен и секрет вебхука — в /etc/stateof1c.env (MAX_BOT_TOKEN=...,
 # MAX_WEBHOOK_SECRET=...), рядом с BOT_TOKEN телеграм-бота.
@@ -1350,7 +1350,7 @@ git commit -m "Бот: перевод события MAX в onMessage/onCallback
 
 ## После этого плана (не входит в задачи выше)
 
-Из дорожной карты спеки (`docs/superpowers/specs/2026-08-13-max-bot-design.md`) вне этого плана остаются:
+Из дорожной карты спеки (`docs/archive/development/specs/2026-08-13-max-bot-design.md`) вне этого плана остаются:
 
 - `remind.js`/`notify.js` — флаг `--platform`, чтобы напоминания и рассылки работали для MAX так же, как для телеграма.
 - Обновление `bot/README.md`/`RUNBOOK.local.md` разделами про MAX.

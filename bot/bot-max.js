@@ -1,7 +1,7 @@
 // Вебхук-приёмник MAX. За nginx (TLS-терминатор на 443 — вопреки
 // документации MAX, вебхуки реально доставляются только на 443, порт
 // 8443 не сработал на живом прогоне 14.08.2026; см.
-// docs/superpowers/specs/2026-08-13-max-bot-design.md) — сам процесс
+// docs/archive/development/specs/2026-08-13-max-bot-design.md) — сам процесс
 // слушает голый HTTP на 127.0.0.1:3001. Проверяет секрет вебхука
 // (X-Max-Bot-Api-Secret, см. POST /subscriptions), переводит событие в
 // telegram-подобный конверт и зовёт общие onMessage/onCallback из bot.js.

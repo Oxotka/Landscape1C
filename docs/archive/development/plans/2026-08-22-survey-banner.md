@@ -1,6 +1,6 @@
 # Баннер опроса на главной — Implementation Plan
 
-> **Архив реализации; статус на 05.09.2026.** Баннер реализован и включён (`SURVEY_BANNER_ENABLED = true`); основная волна уже идёт. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../TZ.md), §13 и §15.
+> **Архив реализации; статус на 05.09.2026.** Баннер реализован и включён (`SURVEY_BANNER_ENABLED = true`); основная волна уже идёт. Ниже сохранён исходный план: его чекбоксы и формулировки описывают ход реализации, а не текущий список задач. Актуальные планы — в [ТЗ](../../README.md), §13 и §15.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -108,7 +108,7 @@
 ```js
 
     // Баннер опроса «Состояние ландшафта 1С 2026» — включаем одним флагом
-    // в день анонса боевой волны (см. docs/superpowers/specs/2026-08-22-survey-banner-design.md)
+    // в день анонса боевой волны (см. docs/archive/development/specs/2026-08-22-survey-banner-design.md)
     const SURVEY_BANNER_ENABLED = false;
 ```
 

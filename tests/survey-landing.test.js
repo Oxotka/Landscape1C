@@ -6,7 +6,7 @@ const root = path.join(__dirname, "..");
 const page = fs.readFileSync(path.join(root, "app/survey2026.html"), "utf8");
 const nav = fs.readFileSync(path.join(root, "app/nav.js"), "utf8");
 const app = fs.readFileSync(path.join(root, "app/app.js"), "utf8");
-const tz = fs.readFileSync(path.join(root, "docs/TZ.md"), "utf8");
+const surveySpec = fs.readFileSync(path.join(root, "specs/002-community-survey/spec.md"), "utf8");
 const runbookPath = path.join(root, "bot/RUNBOOK.local.md");
 const runbook = fs.existsSync(runbookPath)
     ? fs.readFileSync(runbookPath, "utf8")
@@ -35,8 +35,8 @@ assert.match(app, /href="survey2026\.html"[^>]*>Смотреть результ�
 assert.match(app, /https:\/\/t\.me\/stateOf1c_bot/);
 assert.match(app, /https:\/\/max\.ru\/se13951546_bot/);
 
-assert.match(tz, /MAX[^\n]+реализован/i);
-assert.doesNotMatch(tz, /Бот в MAX[^\n]+отложен до волны 2027/i);
+assert.match(surveySpec, /MAX[^\n]+реализован/i);
+assert.doesNotMatch(surveySpec, /Бот в MAX[^\n]+отложен до волны 2027/i);
 
 if (runbook) {
     assert.match(runbook, /systemctl stop stateof1c stateof1c-max/);
