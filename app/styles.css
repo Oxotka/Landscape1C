@@ -15,6 +15,7 @@
     --edge: #c8c3bb; /* усиленные края: сайдбар, гост-бейджи */
     --num: #e0dbd0; /* декоративные крупные цифры */
     --hover: #faf8f3; /* фон при наведении (карточки, чипы) */
+    --badge-hover-strength: 9%;
     --sidebar: #f7f5f0; /* фон сайдбара */
 
     /* акцент в Swiss-стиле не нужен — иерархия через вес и размер.
@@ -55,6 +56,7 @@
     --edge: #3a312c; /* края сайдбара, гост-бейджи */
     --num: #2e2520; /* декоративная цифра «63» */
     --hover: #322a26; /* фон при наведении */
+    --badge-hover-strength: 22%;
     --m-base: #5aaa40; /* базовое */
     --m-adv: #4a8acc; /* продвинутое */
     --m-niche: #e06030; /* нишевое */
@@ -1094,6 +1096,7 @@ a {
 }
 .badge--mat {
     /* зрелость — рамка с цветом, без заливки */
+    --badge-hover-color: currentColor;
     background: transparent;
     color: var(--mat, var(--ink));
     border-color: var(--mat, var(--ink));
@@ -1103,6 +1106,27 @@ a {
     background: transparent;
     color: #888;
     border-color: var(--edge);
+}
+
+:where(.page-main, .page-doc, .page-graph) span:is(.badge--ghost, .badge--mat) {
+    cursor: default;
+}
+
+@media (hover: hover) {
+    :where(.page-main, .page-doc, .page-graph) span.badge--ghost:hover {
+        color: var(--ink);
+    }
+
+    :where(.page-main, .page-doc, .page-graph)
+        span:is(.badge--ghost, .badge--mat):hover:not(
+            .update-diff:is(.is-added, .is-removed) > .badge
+        ) {
+        background: color-mix(
+            in srgb,
+            var(--badge-hover-color, var(--ink)) var(--badge-hover-strength),
+            transparent
+        );
+    }
 }
 
 .badge--hidden {
@@ -1277,6 +1301,24 @@ a {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+}
+
+.detail__repo-stat {
+    cursor: pointer;
+    text-decoration: none;
+}
+.detail__repo-stat:hover,
+.detail__repo-stat:focus-visible {
+    color: var(--ink);
+    background: color-mix(
+        in srgb,
+        var(--ink) var(--badge-hover-strength),
+        transparent
+    );
+}
+.detail__repo-stat:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
 }
 
 /* Узкая закрепленная шапка при прокрутке: мелкое лого, без подзаголовка, чипсы остаются */
