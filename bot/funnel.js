@@ -17,6 +17,10 @@ const rows = fs
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l));
+if (!rows.length) {
+    console.log("Респондентов: 0, записей в журнале: 0");
+    process.exit(0);
+}
 
 // Респонденты: профиль из последней записи, ответы в хронологии
 const users = new Map();
@@ -78,7 +82,7 @@ rows.forEach((r) => {
 for (const d of firstDay.values()) days.get(d).fresh++;
 // Заполняем тихие дни до текущей даты: для мониторинга отсутствие строки
 // должно отличаться от пропуска данных. Даты журнала и сегодня — в UTC.
-const firstLoggedDay = [...days.keys()].sort()[0];
+const firstLoggedDay = [...days.keys()].sort((a, b) => a.localeCompare(b))[0];
 const today = new Date().toISOString().slice(0, 10);
 for (
     let date = new Date(`${firstLoggedDay}T00:00:00.000Z`);
@@ -89,7 +93,7 @@ for (
     if (!days.has(day)) days.set(day, { fresh: 0, answers: 0 });
 }
 [...days.entries()]
-    .sort()
+    .sort(([a], [b]) => a.localeCompare(b))
     .forEach(([d, x]) => console.log(`  ${d}: +${x.fresh} / ${x.answers}`));
 
 // Воронка ядра: докуда дошли в блоке своей роли.

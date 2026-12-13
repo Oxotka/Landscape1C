@@ -61,7 +61,7 @@
             .toLowerCase()
             .replace(/[а-яё]/g, (ch) => TR[ch])
             .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "");
+            .replace(/^-|-$/g, "");
 
     // ── Опрос State of 1C: агрегаты по инструменту (survey2026.js) ──
     // Считаются лениво из window.SURVEY (если скрипт подключен на странице)
