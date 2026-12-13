@@ -13,6 +13,12 @@
 `$speckit-plan` и `$speckit-tasks`. Связанные файлы находятся вместе в
 `specs/<номер>-<тема>/`.
 
+В репозитории закреплён Spec Gates 0.7.1. Его команды доступны в Codex.
+Политика и автоматические хуки Spec Gates пока выключены. Проверить
+установку можно командой
+`bash .specify/extensions/gates/runtime/doctor.sh --installed-only`.
+[Релиз Spec Gates](https://github.com/schwichtgit/spec-gates/releases/tag/v0.7.1)
+
 ## Где что лежит
 
 | Папка или файл | Назначение |

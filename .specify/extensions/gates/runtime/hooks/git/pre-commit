@@ -1,0 +1,372 @@
+#!/bin/bash
+# shellcheck shell=bash
+# gates: honours GATES_RUNTIME_DIR (#316)
+set -euo pipefail
+
+# Behavioral probe (#74): doctor and project.sh run the hook git actually
+# runs with GATES_PROBE=1, to prove the call chain reaches this script
+# through whatever hook manager sits in between. It runs before any policy
+# read, so it works with every rule turned off, and it can only refuse.
+if [[ "${GATES_PROBE:-}" == "1" ]]; then
+    _probe_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    echo "gates-probe:pre-commit:$(head -n 1 "$_probe_root/.specify/gates/.runtime-version" 2>/dev/null || echo unknown)" >&2
+    exit 1
+fi
+
+# Git pre-commit hook -- git boundary.
+#
+# Two responsibilities, deliberately separated:
+#   1. Git-specific safety that has no analogue at the agent or CI boundary:
+#      block commits to protected branches; refuse secret / forbidden files.
+#   2. The shared quality gate, delegated to verify.sh --boundary git, so the
+#      lint/format checks are identical to the agent and CI boundaries.
+#
+# The quality gate runs against the whole working tree (not staged-only),
+# the same tree CI checks out. "If the git boundary passed, CI passes" holds
+# when the working tree matches what is committed. A file in the commit
+# that also has unstaged changes is refused: the gate would judge the tree
+# copy and the commit take the staged one, so an unstaged fix let a broken
+# commit pass. Changes to other files and untracked files stay a warning
+# naming them: an untracked file can fail a clean commit (#305). Emergency
+# override: GATES_SKIP=1.
+
+# Every staged path whose content lands in the commit (issue #186):
+# --no-renames lists a rename under its new name (A) instead of as an R
+# entry the filter dropped, and T keeps a symlink replaced by a regular
+# file, so `git mv x .env` or a rename with a small edit is still scanned.
+STAGED_FILTER=(--no-renames --diff-filter=ACMT)
+STAGED_FILES="$(git diff --cached --name-only "${STAGED_FILTER[@]}")"
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+# The git boundary judges the repository being committed. An inherited
+# CLAUDE_PROJECT_DIR (a session in the main checkout committing in a linked
+# worktree, or `git -C <other repo>`) would otherwise select another
+# checkout's policy, since the policy loader prefers it.
+if git rev-parse --show-toplevel >/dev/null 2>&1; then
+    export CLAUDE_PROJECT_DIR="$PROJECT_ROOT"
+fi
+# GATES_POLICY_FILE replaces the whole policy (#196), so one variable on a
+# commit would drop every rule. The git boundary judges the policy the
+# repository commits: it ignores the variable, and says so.
+if [[ -n "${GATES_POLICY_FILE:-}" ]]; then
+    echo "gates: GATES_POLICY_FILE=$GATES_POLICY_FILE is ignored at the git boundary; the repository's policy applies" >&2
+    unset GATES_POLICY_FILE
+fi
+# The runtime this hook loads (#316): the checked-out tree's own, or, in a
+# tree without one, the main worktree's, which the stub names in
+# GATES_RUNTIME_DIR. Only the main worktree of this same repository (the
+# parent of `git rev-parse --git-common-dir`) is accepted. Its policy, on
+# its own disk, judges the commit, so nothing this commit adds or changes
+# can loosen it; the checked-out tree's index is still what is scanned.
+RUNTIME="$PROJECT_ROOT/.specify/gates"
+RUNTIME_FALLBACK=0
+if [[ -n "${GATES_RUNTIME_DIR:-}" ]]; then
+    _rt_common="$(git rev-parse --git-common-dir 2>/dev/null)" \
+        && _rt_common="$(cd "$_rt_common" 2>/dev/null && pwd -P)" || _rt_common=""
+    _rt_want=""
+    if [[ -n "$_rt_common" && "${_rt_common##*/}" == ".git" ]] \
+        && [[ "$(git config --file "$_rt_common/config" --bool core.bare 2>/dev/null)" != "true" ]]; then
+        _rt_want="${_rt_common%/.git}/.specify/gates"
+    fi
+    _rt_got="$(cd "$GATES_RUNTIME_DIR" 2>/dev/null && pwd -P)" || _rt_got=""
+    if [[ -z "$_rt_want" || "$_rt_got" != "$_rt_want" ]]; then
+        echo "ERROR: ${GATES_GIT_HOOK:-pre-commit} refused -- GATES_RUNTIME_DIR=$GATES_RUNTIME_DIR is not this repository's main worktree runtime${_rt_want:+ ($_rt_want)}" >&2
+        exit 1
+    fi
+    RUNTIME="$_rt_got"
+    RUNTIME_FALLBACK=1
+fi
+POLICY_LIB="$RUNTIME/lib/policy.sh"
+# shellcheck source=/dev/null disable=SC1091
+[[ -f "$POLICY_LIB" ]] && source "$POLICY_LIB"
+# In the fallback the policy is the main worktree's. The variable is set
+# here, after the inherited one was dropped, and not exported.
+if [[ "$RUNTIME_FALLBACK" -eq 1 ]] && command -v gates_policy_file >/dev/null 2>&1; then
+    unset GATES_POLICY_FILE
+    GATES_POLICY_FILE="$(CLAUDE_PROJECT_DIR="${RUNTIME%/.specify/gates}" gates_policy_file)"
+fi
+
+# --- The runtime this hook needs (issue #159) ---
+# Without lib/policy.sh the protected-branch setting and the protected
+# files go unchecked. A branch that tracks something under .specify/gates
+# (the stub's adoption test) and lacks it was never projected, as in a
+# fresh clone of a repo that gitignores the runtime: refuse.
+if [[ ! -f "$POLICY_LIB" ]] \
+    && { git rev-parse -q --verify "HEAD:.specify/gates" >/dev/null 2>&1 \
+        || [[ -n "$(git ls-files -- ':(top).specify/gates' 2>/dev/null)" ]]; }; then
+    echo "ERROR: ${GATES_GIT_HOOK:-pre-commit} refused -- .specify/gates is tracked but the runtime is not projected (missing: lib/policy.sh)." >&2
+    echo "  Project it: bash .specify/extensions/gates/runtime/project.sh" >&2
+    exit 1
+fi
+
+# The secret and forbidden-file rules are lib/secrets.sh (issue #212).
+# Without it the scan cannot run. A branch that tracks a runtime from 0.4.0
+# on (or an unversioned one) lost part of its projection: refuse, as above.
+# A branch whose runtime predates the lib (hooks copied into .git/hooks are
+# shared by every branch) or that never adopted gates commits with a
+# warning that the scan did not run.
+SECRETS_LIB="$RUNTIME/lib/secrets.sh"
+if [[ -f "$SECRETS_LIB" ]]; then
+    # shellcheck source=/dev/null disable=SC1091
+    source "$SECRETS_LIB"
+elif git rev-parse -q --verify "HEAD:.specify/gates" >/dev/null 2>&1 \
+    || [[ -n "$(git ls-files -- ':(top).specify/gates' 2>/dev/null)" ]]; then
+    case "$(head -n 1 "$RUNTIME/.runtime-version" 2>/dev/null || true)" in
+        0.[0-3].*)
+            echo "WARN: this branch's gates runtime predates the installed pre-commit hook;" >&2
+            echo "  secret and forbidden-file scan skipped. Rebase onto the upgraded branch or run /speckit.gates.upgrade." >&2
+            ;;
+        *)
+            echo "ERROR: ${GATES_GIT_HOOK:-pre-commit} refused -- .specify/gates is tracked but the runtime is not projected (missing: lib/secrets.sh)." >&2
+            echo "  Project it: bash .specify/extensions/gates/runtime/project.sh" >&2
+            exit 1
+            ;;
+    esac
+else
+    echo "WARN: no lib/secrets.sh on this branch (gates not adopted); secret and forbidden-file scan skipped" >&2
+fi
+
+# --- Block commits to protected branches (policy: git.block_main_commits) ---
+# Checked before the no-staged-files exit below: an empty commit
+# (--allow-empty) or one that only deletes files is still a commit to main
+# (issue #129).
+BLOCK_MAIN=true
+if command -v gates_policy_section_get >/dev/null 2>&1; then
+    [[ "$(gates_policy_section_get git block_main_commits)" == "false" ]] && BLOCK_MAIN=false
+fi
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+if [[ "$BLOCK_MAIN" == "true" ]] \
+    && [[ "$CURRENT_BRANCH" == "main" || "$CURRENT_BRANCH" == "master" ]]; then
+    if [[ "${GATES_ALLOW_MAIN_COMMIT:-0}" != "1" ]]; then
+        # Run as pre-merge-commit (#148): a merge commit is a commit too.
+        if [[ "${GATES_GIT_HOOK:-}" == "pre-merge-commit" ]]; then
+            echo "ERROR: Merge commits into '$CURRENT_BRANCH' are blocked." >&2
+            echo "  Merge through a pull request instead." >&2
+            echo "" >&2
+            echo "  To override (release/CI only):" >&2
+            echo "    GATES_ALLOW_MAIN_COMMIT=1 git merge ..." >&2
+            exit 1
+        fi
+        echo "ERROR: Direct commits to '$CURRENT_BRANCH' are blocked." >&2
+        echo "  Create a feature branch instead:" >&2
+        echo "    git switch -c feat/my-feature" >&2
+        echo "" >&2
+        echo "  To override (release/CI only):" >&2
+        echo "    GATES_ALLOW_MAIN_COMMIT=1 git commit ..." >&2
+        exit 1
+    fi
+fi
+
+if [[ -z "$STAGED_FILES" ]]; then
+    exit 0
+fi
+
+ERRORS=0
+
+# Staged protected_files.extra paths (issue #47). With
+# git.protected_change_trailer on (the default) they are allowed through to
+# commit-msg, which requires a Protected-Change trailer per path plus
+# Approved-By; pre-commit only announces them. Off, the old refusal applies.
+PROTECTED_STAGED=""
+PROTECTED_TRAILER=true
+if command -v gates_staged_protected_paths >/dev/null 2>&1; then
+    PROTECTED_STAGED="$(gates_staged_protected_paths)"
+    # The commit-level switch also reads HEAD's policy, so a commit turning
+    # the trailer rule off is checked for trailers, not refused (#172).
+    if command -v gates_protected_trailer_enabled_commit >/dev/null 2>&1; then
+        gates_protected_trailer_enabled_commit || PROTECTED_TRAILER=false
+    else
+        gates_protected_trailer_enabled || PROTECTED_TRAILER=false
+    fi
+elif command -v gates_policy_section_list >/dev/null 2>&1; then
+    # This branch's runtime predates the trailer path (.git/hooks is shared
+    # by every branch; the projected lib is not), so commit-msg cannot
+    # check trailers here: keep that runtime's refusal instead of failing
+    # open.
+    PROTECTED_TRAILER=false
+    while IFS= read -r _entry; do
+        [[ -z "$_entry" ]] && continue
+        while IFS= read -r _f; do
+            [[ -z "$_f" ]] && continue
+            if gates_glob_match "$_f" "$_entry" || [[ "${_f##*/}" == "$_entry" ]]; then
+                PROTECTED_STAGED="${PROTECTED_STAGED:+$PROTECTED_STAGED$'\n'}$_f"
+            fi
+        done <<<"$STAGED_FILES"
+    done < <(gates_policy_section_list protected_files extra)
+    PROTECTED_STAGED="$(printf '%s\n' "$PROTECTED_STAGED" | awk 'NF && !seen[$0]++')"
+fi
+
+# The one exception to the refusal with the trailer rule off (#154): the
+# commit `contract.sh sync --update` makes on its gates/baseline-<v>
+# branch -- policy.json changing extends.version only, plus the three
+# contract artifacts, consistent with the pin. lib/contract.sh checks that
+# shape against the index; without the libs the refusal stands.
+contract_update_staged() {
+    local lib="$RUNTIME/lib"
+    [[ -f "$lib/attest.sh" && -f "$lib/contract.sh" ]] || return 1
+    (
+        set +eu
+        # shellcheck source=/dev/null disable=SC1091
+        source "$lib/attest.sh" && source "$lib/contract.sh" \
+            && command -v gates_contract_update_staged >/dev/null 2>&1 \
+            && gates_contract_update_staged "$PROJECT_ROOT"
+    )
+}
+
+# --- Git-specific safety pass over staged files ---
+echo "Pre-commit: scanning staged files for secrets and forbidden paths..."
+
+# The rules and the scan are lib/secrets.sh, shared with pr-check.sh, which
+# runs them over the commits of a pull request (issue #212). Names are read
+# NUL-separated, so none is split at a space or globbed; ":<path>" names
+# the staged copy. One line per offending file, in staged order: the first
+# rule a file matched, or the forbidden-file refusal.
+if command -v gates_secret_scan >/dev/null 2>&1; then
+    SCAN_RC=0
+    SCAN_REPORT="$(while IFS= read -r -d '' file; do printf ':%s\0' "$file"; done \
+        < <(git diff --cached --name-only -z "${STAGED_FILTER[@]}") | gates_secret_scan)" || SCAN_RC=$?
+    if [[ "$SCAN_RC" -eq 2 ]]; then
+        echo "BLOCKED: cannot read staged content for the secret scan (git grep failed)" >&2
+        ERRORS=$((ERRORS + 1))
+    fi
+    if [[ -n "$SCAN_REPORT" ]]; then
+        printf '%s\n' "$SCAN_REPORT" >&2
+        ERRORS=$((ERRORS + $(grep -c '' <<<"$SCAN_REPORT")))
+    fi
+fi
+
+if [[ -n "$PROTECTED_STAGED" ]]; then
+    if [[ "$PROTECTED_TRAILER" == "true" ]]; then
+        echo "Pre-commit: $(printf '%s\n' "$PROTECTED_STAGED" | wc -l | tr -d ' ') protected file(s) staged; commit-msg will check the message for these trailers (informational):"
+        while IFS= read -r f; do
+            echo "    Protected-Change: $f"
+        done <<<"$PROTECTED_STAGED"
+        echo "    Approved-By: <name>"
+    elif contract_update_staged; then
+        echo "Pre-commit: staged change is exactly a policy baseline update (contract.sh sync --update shape and pin verified); protected contract files allowed"
+    else
+        while IFS= read -r f; do
+            echo "BLOCKED: policy-protected file staged: $f" >&2
+            ERRORS=$((ERRORS + 1))
+        done <<<"$PROTECTED_STAGED"
+    fi
+fi
+
+# The paths on stdin (one a line) as one line: the first five, then
+# "and N more".
+some_paths() {
+    awk 'NF { n++; if (n <= 5) s = s (n > 1 ? ", " : "") $0 }
+        END { if (n > 5) s = s " and " (n - 5) " more"; print s }'
+}
+
+# The files of this commit that also have unstaged changes, one a line.
+# git reads the index it handed this hook, so `commit -a` and
+# `commit <paths>`, which take the tree copy of what they commit, list
+# none. A submodule counts when its checked-out commit differs from the
+# staged one, not for changes inside it.
+staged_and_unstaged() {
+    awk 'NR == FNR { staged[$0]; next } $0 in staged' \
+        <(git diff --cached --name-only --no-renames 2>/dev/null) \
+        <(git diff --name-only --ignore-submodules=dirty 2>/dev/null) \
+        2>/dev/null || true
+}
+
+# --- Shared quality gate (identical to the agent and CI boundaries) ---
+PARTIAL=""
+if [[ "${GATES_SKIP:-0}" == "1" ]]; then
+    echo "gates: GATES_SKIP=1, so the quality gate (verify.sh) did not run" >&2
+elif [[ "$RUNTIME_FALLBACK" -eq 1 ]]; then
+    # verify.sh judges a projected tree; this one has none (#316).
+    echo "gates: the quality gate (verify.sh) did not run: this worktree has no gates runtime of its own; the checks above used the main worktree's ($RUNTIME)" >&2
+elif [[ -x "$PROJECT_ROOT/.specify/gates/verify.sh" ]] \
+    && PARTIAL="$(staged_and_unstaged)" && [[ -n "$PARTIAL" ]]; then
+    # The gate would pass or fail on the tree copy of these files while
+    # the commit takes the staged copy: a file staged unformatted and then
+    # formatted passed here and failed the same check in CI. Refused
+    # before the gate runs; gating the index itself is not built.
+    echo "BLOCKED: $(grep -c '' <<<"$PARTIAL") file(s) in this commit also have unstaged changes:" >&2
+    awk 'NR <= 10 { print "    " $0 } END { if (NR > 10) print "    and " (NR - 10) " more" }' <<<"$PARTIAL" >&2
+    echo "  The quality gate judges the working tree and the commit takes the index, so it could pass here and fail in CI; it did not run." >&2
+    echo "  git add them, or stash the rest (git stash push --keep-index), then commit again." >&2
+    echo "  A partial commit of one file (git add -p, git commit -p) is this case: stash the unstaged part first." >&2
+    ERRORS=$((ERRORS + 1))
+else
+    VERIFY="$PROJECT_ROOT/.specify/gates/verify.sh"
+    if [[ -x "$VERIFY" ]]; then
+        echo "Pre-commit: running quality gate (verify.sh --boundary git)..."
+        # The gate judges the working tree; name it when that is not the
+        # commit (#305). git reads the index it handed this hook, the
+        # temporary one for `commit -a` and `commit <paths>`, so tracked
+        # changes left out of the commit count, and so do the untracked
+        # files the walk lints (not ignored).
+        # The paths are named, the first five of each kind: with counts
+        # alone the reader had to run git status.
+        TREE_UNSTAGED_PATHS="$(git diff --name-only 2>/dev/null || true)"
+        TREE_UNTRACKED_PATHS="$(git ls-files --others --exclude-standard --directory --no-empty-directory 2>/dev/null || true)"
+        TREE_UNSTAGED=0
+        TREE_UNTRACKED=0
+        [[ -n "$TREE_UNSTAGED_PATHS" ]] && TREE_UNSTAGED="$(grep -c '' <<<"$TREE_UNSTAGED_PATHS")"
+        [[ -n "$TREE_UNTRACKED_PATHS" ]] && TREE_UNTRACKED="$(grep -c '' <<<"$TREE_UNTRACKED_PATHS")"
+        if [[ "$TREE_UNSTAGED" -gt 0 || "$TREE_UNTRACKED" -gt 0 ]]; then
+            echo "gates: warning: the gate judges the working tree, not this commit: $TREE_UNSTAGED file(s) with changes outside the commit, $TREE_UNTRACKED untracked path(s)" >&2
+            [[ "$TREE_UNSTAGED" -gt 0 ]] \
+                && echo "  changed outside the commit: $(some_paths <<<"$TREE_UNSTAGED_PATHS")" >&2
+            [[ "$TREE_UNTRACKED" -gt 0 ]] \
+                && echo "  untracked: $(some_paths <<<"$TREE_UNTRACKED_PATHS")" >&2
+        fi
+        # On a terminal, show a line as each gate and block starts and ends
+        # (feature 007): verify.sh appends them to GATES_PROGRESS. A caller
+        # that set the variable (even to empty) keeps its choice; off a
+        # terminal nothing changes.
+        GATE_ENV=()
+        if [ -t 2 ] && [[ -z "${GATES_PROGRESS+set}" ]]; then
+            GATE_ENV=(env GATES_PROGRESS=/dev/stderr)
+        fi
+        VERIFY_RC=0
+        ${GATE_ENV[@]+"${GATE_ENV[@]}"} "$VERIFY" --boundary git || VERIFY_RC=$?
+        if [[ "$VERIFY_RC" -eq 3 ]]; then
+            # No gate failed, but one has no result (stopped at its time
+            # limit or hang guard): not passed, so the commit is refused
+            # all the same.
+            echo "" >&2
+            echo "Quality gate inconclusive at the git boundary (see above): not passed, so the commit is refused. Nothing failed: a gate hung, or the machine was too loaded for it to finish." >&2
+            ERRORS=$((ERRORS + 1))
+        elif [[ "$VERIFY_RC" -ne 0 ]]; then
+            echo "" >&2
+            echo "Quality gate failed at the git boundary (see above)." >&2
+            ERRORS=$((ERRORS + 1))
+        fi
+    fi
+fi
+
+# --- Project-owned rules (#71): .specify/gates/hooks.local.d/pre-commit/ ---
+# They add refusals on top of the checks above and survive upgrades.
+if compgen -G "$PROJECT_ROOT/.specify/gates/hooks.local.d/pre-commit/*.sh" >/dev/null; then
+    LLIB="$PROJECT_ROOT/.specify/gates/lib/local-hooks.sh"
+    if [[ -f "$LLIB" ]] && "$BASH" -n "$LLIB" 2>/dev/null; then
+        # shellcheck source=/dev/null disable=SC1090
+        source "$LLIB"
+        LOCAL_RC=0
+        gates_run_local "$PROJECT_ROOT" pre-commit || LOCAL_RC=$?
+        if [[ "$LOCAL_RC" -eq 2 ]]; then
+            # No rule refused, but one gave no result in time: not passed,
+            # so the commit is refused, and said to be inconclusive.
+            echo "INCONCLUSIVE: $GATES_LOCAL_MSG; not passed, so the commit is refused" >&2
+            ERRORS=$((ERRORS + 1))
+        elif [[ "$LOCAL_RC" -ne 0 ]]; then
+            echo "BLOCKED: $GATES_LOCAL_MSG" >&2
+            ERRORS=$((ERRORS + 1))
+        fi
+    else
+        echo "BLOCKED: local rules exist in hooks.local.d/pre-commit, but lib/local-hooks.sh cannot load" >&2
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
+if [[ "$ERRORS" -gt 0 ]]; then
+    echo "" >&2
+    echo "Pre-commit failed: $ERRORS issue(s) found." >&2
+    exit 1
+fi
+
+exit 0
