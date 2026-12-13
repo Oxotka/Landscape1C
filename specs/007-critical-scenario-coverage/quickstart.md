@@ -34,7 +34,7 @@ node scripts/build.js
 
 ## Прогон на GitHub
 
-В workflow `Validate data` задание `Browser regressions` устанавливает Chromium
+В workflow `Проверки PR` задание `Browser regressions` устанавливает Chromium
 с системными зависимостями на Ubuntu и запускает оба проекта Playwright.
-Результат виден отдельной проверкой PR. На этапе пилота статус `Quality gate`
-не зависит от браузерного задания.
+Подробный результат виден в журнале задания. `Quality gate` требует его
+успешного завершения.

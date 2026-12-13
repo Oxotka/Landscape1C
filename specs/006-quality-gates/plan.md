@@ -24,7 +24,7 @@
 | Путь | Назначение |
 |---|---|
 | `.github/actions/quality-gate/action.yml` | Общие шаги установки и проверки после checkout |
-| `.github/workflows/validate.yml` | Один job `Quality gate` для PR в main, push в main и ручного запуска |
+| `.github/workflows/validate.yml` | Параллельные задания основных и браузерных проверок и итоговый статус `Quality gate` для PR в main, push в main и ручного запуска |
 | `.github/workflows/deploy.yml` | Сборка и загрузка артефакта после проверок, отдельное задание публикации |
 | `AGENTS.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md` | Действующие команды, триггеры и имя проверки |
 | `research.md`, `data-model.md`, `contracts/github-actions.md`, `quickstart.md` | Обоснование, состояния запуска, контракт и сценарии проверки |

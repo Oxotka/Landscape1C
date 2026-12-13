@@ -13,8 +13,10 @@
 с полной историей. Она выполняет `npm ci`, `npm run lint`, оба валидатора,
 регрессионные тесты и сборку сайта.
 
-`validate.yml` выдаёт статус `Quality gate` на PR в main, push в main и при
-ручном запуске. Задание получает только `contents: read`.
+`validate.yml` запускает `Project checks` и `Browser regressions` параллельно
+на PR в main, push в main и при ручном запуске. Единственный обязательный
+статус `Quality gate` успешен, когда оба задания успешны. Workflow получает
+только `contents: read`.
 
 `deploy.yml` запускается при push в main и вручную. Задание сборки с
 `contents: read` загружает `dist/` только после успешного гейта. Отдельное

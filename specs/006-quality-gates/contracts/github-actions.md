@@ -8,7 +8,7 @@
 | `push` в main | `Quality gate` и отдельный workflow Pages со своими именами заданий |
 | `workflow_dispatch` | Запуск выбранного workflow на выбранном ref с проверкой его SHA |
 
-Для обоих workflow порядок команд после checkout и настройки Node.js одинаков.
+Оба workflow используют общую последовательность команд после checkout и настройки Node.js. В `validate.yml` она выполняется в задании `Project checks`, параллельно с `Browser regressions`. Итоговое задание выполняется независимо от исхода зависимостей и возвращает успех только при двух результатах `success`.
 
 ```bash
 npm ci
