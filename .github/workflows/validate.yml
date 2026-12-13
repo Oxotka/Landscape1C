@@ -1,5 +1,5 @@
 # Гейт качества на PR в main, push в main и при ручном запуске.
-name: Validate data
+name: Проверки PR
 
 on:
   pull_request:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   validate:
-    name: Quality gate
+    name: Project checks
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -40,3 +40,18 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser regressions
         run: npm run test:browser
+
+  gate:
+    name: Quality gate
+    runs-on: ubuntu-24.04
+    needs: [validate, browser]
+    if: ${{ always() }}
+    steps:
+      - name: Require both jobs to pass
+        env:
+          PROJECT_RESULT: ${{ needs.validate.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          echo "Project checks: $PROJECT_RESULT"
+          echo "Browser regressions: $BROWSER_RESULT"
+          test "$PROJECT_RESULT" = success && test "$BROWSER_RESULT" = success
