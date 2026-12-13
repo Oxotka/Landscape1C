@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const ROOT = path.join(__dirname, "..");
+const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const fields = ["maturity", "roles", "contexts", "category", "subcategory", "license", "origin", "availability", "description", "why", "start", "homepage", "repo", "analogs", "depends", "hidden", "hiddenReason", "logo", "logoInvert"];
 function readData(source, name) {
     const body = source.replace(/^(?:[ \t]*\/\/[^\n]*\n)*\s*/, "").trim();
@@ -74,10 +75,10 @@ function applyReasons(events, reasons) {
     return events.filter((event) => !omitted.has(event.date + "\n" + event.name));
 }
 function generateHistory(root, ifAvailable = false) {
-    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const gitInRoot = (...args) => git("-C", root, ...args);
     let inRepository = false;
     try {
-        inRepository = git("rev-parse", "--is-inside-work-tree").trim() === "true";
+        inRepository = gitInRoot("rev-parse", "--is-inside-work-tree").trim() === "true";
     } catch (error) {
         if (!ifAvailable) throw error;
     }
@@ -86,11 +87,11 @@ function generateHistory(root, ifAvailable = false) {
         console.warn("Git недоступен: используется сохраненная история изменений");
         return;
     }
-    if (git("rev-parse", "--is-shallow-repository").trim() === "true") throw new Error("Нужна полная история Git: выполните git fetch --unshallow");
-    const commits = git("log", "--reverse", "--first-parent", "--format=%H %cs", "--", "app/data.js").trim().split("\n");
+    if (gitInRoot("rev-parse", "--is-shallow-repository").trim() === "true") throw new Error("Нужна полная история Git: выполните git fetch --unshallow");
+    const commits = gitInRoot("log", "--reverse", "--first-parent", "--format=%H %cs", "--", "app/data.js").trim().split("\n");
     const snapshots = commits.map((line) => {
         const [hash, date] = line.split(" ");
-        return { date, items: readData(git("show", `${hash}:app/data.js`), "LANDSCAPE").items };
+        return { date, items: readData(gitInRoot("show", `${hash}:app/data.js`), "LANDSCAPE").items };
     });
     // Незакоммиченные содержательные правки также видны в локальном прототипе.
     const current = readData(fs.readFileSync(path.join(root, "app/data.js"), "utf8"), "LANDSCAPE").items;
