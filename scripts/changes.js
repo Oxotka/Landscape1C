@@ -2,15 +2,20 @@
 // Запуск после правок каталога: node scripts/changes.js
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 const ROOT = path.join(__dirname, "..");
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const fields = ["maturity", "roles", "contexts", "category", "subcategory", "license", "origin", "availability", "description", "why", "start", "homepage", "repo", "analogs", "depends", "hidden", "hiddenReason", "logo", "logoInvert"];
-function read(source) {
-    const context = { window: {} };
-    vm.runInNewContext(source, context, { timeout: 1000 });
-    return context.window.LANDSCAPE.items;
+function readData(source, name) {
+    const body = source.replace(/^(?:[ \t]*\/\/[^\n]*\n)*\s*/, "").trim();
+    const assignment = body.match(/^window\.(LANDSCAPE(?:_CHANGES)?)\s*=\s*/);
+    if (assignment?.[1] !== name) throw new Error(`Ожидалось присваивание window.${name}`);
+    const data = body.slice(assignment[0].length).replace(/;$/, "");
+    // У первых двух снимков были комментарии и ключи без кавычек.
+    const json = data.replace(/("(?:[^"\\\r\n]|\\.)*")|\/\/[^\r\n]*|\b([a-zA-Z]\w*)(\s*:)/g,
+        (_, string, key, colon) => string ?? (key ? `"${key}"${colon}` : ""),
+    );
+    return JSON.parse(json);
 }
 function equal(a, b) {
     const normalize = (v) => Array.isArray(v) && v.every((x) => typeof x === "string") ? [...v].sort() : v ?? null;
@@ -85,10 +90,10 @@ if (require.main === module) {
     const commits = git("log", "--reverse", "--first-parent", "--format=%H %cs", "--", "app/data.js").trim().split("\n");
     const snapshots = commits.map((line) => {
         const [hash, date] = line.split(" ");
-        return { date, items: read(git("show", `${hash}:app/data.js`)) };
+        return { date, items: readData(git("show", `${hash}:app/data.js`), "LANDSCAPE").items };
     });
     // Незакоммиченные содержательные правки также видны в локальном прототипе.
-    const current = read(fs.readFileSync(path.join(ROOT, "app/data.js"), "utf8"));
+    const current = readData(fs.readFileSync(path.join(ROOT, "app/data.js"), "utf8"), "LANDSCAPE").items;
     if (JSON.stringify(current) !== JSON.stringify(snapshots.at(-1).items)) {
         const now = new Date();
         const date = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
@@ -98,15 +103,12 @@ if (require.main === module) {
     const reasons = fs.existsSync(reasonsPath) ? JSON.parse(fs.readFileSync(reasonsPath, "utf8")) : [];
     const events = applyReasons(collect(snapshots), reasons);
     const output = path.join(ROOT, "app/changes.js");
-    let saved;
-    if (fs.existsSync(output)) {
-        const context = { window: {} };
-        vm.runInNewContext(fs.readFileSync(output, "utf8"), context, { timeout: 1000 });
-        saved = context.window.LANDSCAPE_CHANGES;
-    }
+    const saved = fs.existsSync(output)
+        ? readData(fs.readFileSync(output, "utf8"), "LANDSCAPE_CHANGES")
+        : undefined;
     if (JSON.stringify(saved) !== JSON.stringify(events)) {
         fs.writeFileSync(output, "// История карточек. Генератор: node scripts/changes.js\nwindow.LANDSCAPE_CHANGES = " + JSON.stringify(events, null, 2) + ";\n");
     }
     console.log(`История: ${events.length} событий из ${commits.length} версий каталога`);
 }
-module.exports = { collect, applyReasons };
+module.exports = { collect, applyReasons, readData };

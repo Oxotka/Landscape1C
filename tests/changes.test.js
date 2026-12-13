@@ -1,6 +1,22 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { collect } = require("../scripts/changes.js");
+const { collect, readData } = require("../scripts/changes.js");
+test("История читает старый снимок как данные и сохраняет строки без преобразований", () => {
+    const snapshot = String.raw`// Ранний снимок
+window.LANDSCAPE = {
+  // Карточки
+  items: [{"homepage":"https://example.com/a","name":"\"Инструмент\"","logo":null}]
+};`;
+    assert.deepEqual(readData(snapshot, "LANDSCAPE"), {
+        items: [{ homepage: "https://example.com/a", name: '"Инструмент"', logo: null }],
+    });
+    assert.deepEqual(readData("window.LANDSCAPE_CHANGES = [];", "LANDSCAPE_CHANGES"), []);
+});
+test("История отклоняет неожиданный формат снимка", () => {
+    assert.throws(() => readData("[]", "LANDSCAPE"), /Ожидалось присваивание/);
+    assert.throws(() => readData("window.LANDSCAPE_CHANGES = [];", "LANDSCAPE"), /Ожидалось присваивание/);
+    assert.throws(() => readData("window.LANDSCAPE = { items: undefined };", "LANDSCAPE"), SyntaxError);
+});
 const item = (maturity, updated = "2026-10-15") => ({ name: "git", added: "2026-06-01", updated, maturity, roles: ["разработчик", "администратор"] });
 test("Хранит переходы между значениями; даты и порядок ролей не создают событий", () => {
     const events = collect([
