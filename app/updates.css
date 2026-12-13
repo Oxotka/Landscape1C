@@ -189,6 +189,18 @@ button.update-main:focus-visible {
 .update-badge.badge--hidden {
     border-color: var(--hidden);
 }
+.update-badge:not(.is-added, .badge--hidden) {
+    cursor: default;
+}
+@media (hover: hover) {
+    .update-badge:not(.is-added, .badge--hidden):hover {
+        background: color-mix(
+            in srgb,
+            var(--ink) var(--badge-hover-strength),
+            transparent
+        );
+    }
+}
 @media (max-width: 720px) {
     .updates-page {
         padding: 24px 12px 48px;
@@ -264,13 +276,32 @@ button.update-main:focus-visible {
 }
 .update-diff.is-added,
 .update-text.is-added {
-    background: var(--update-added-bg);
+    --update-diff-bg: var(--update-added-bg);
+    background: var(--update-diff-bg);
     color: var(--m-base);
 }
 .update-diff.is-removed,
 .update-text.is-removed {
-    background: var(--update-removed-bg);
+    --update-diff-bg: var(--update-removed-bg);
+    background: var(--update-diff-bg);
     color: var(--hidden);
+}
+.update-diff:is(.is-added, .is-removed) {
+    cursor: default;
+}
+@media (hover: hover) {
+    .update-diff:is(.is-added, .is-removed):hover {
+        background: color-mix(
+            in srgb,
+            currentColor var(--badge-hover-strength),
+            var(--update-diff-bg)
+        );
+    }
+    :root:not([data-theme="dark"])
+        .update-diff:is(.is-added, .is-removed):hover
+        > .badge--ghost {
+        border-color: color-mix(in srgb, var(--ink) 45%, var(--edge));
+    }
 }
 .update-arrow {
     color: var(--ink-soft);

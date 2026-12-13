@@ -57,8 +57,8 @@
         const stat =
             i.repo && window.REPOSTATS && window.REPOSTATS.repos[i.repo];
         const statBadges = stat
-            ? `<span class="badge badge--ghost">★ ${stat.stars.toLocaleString("ru-RU")}</span>` +
-              `<span class="badge badge--ghost">коммит: ${new Date(stat.pushed).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "")}</span>`
+            ? `<a class="badge badge--ghost detail__repo-stat" href="${i.repo}" target="_blank" rel="noopener">★ ${stat.stars.toLocaleString("ru-RU")}</a>` +
+              `<a class="badge badge--ghost detail__repo-stat" href="${i.repo}" target="_blank" rel="noopener">коммит: ${new Date(stat.pushed).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "")}</a>`
             : "";
         const badges = [
             i.maturity
