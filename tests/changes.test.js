@@ -1,6 +1,22 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { collect } = require("../scripts/changes.js");
+const { collect, generateHistory, readData } = require("../scripts/changes.js");
+test("История читает старый снимок как данные и сохраняет строки без преобразований", () => {
+    const snapshot = String.raw`// Ранний снимок
+window.LANDSCAPE = {
+  // Карточки
+  items: [{"homepage":"https://example.com/a","name":"\"Инструмент\"","logo":null}]
+};`;
+    assert.deepEqual(readData(snapshot, "LANDSCAPE"), {
+        items: [{ homepage: "https://example.com/a", name: '"Инструмент"', logo: null }],
+    });
+    assert.deepEqual(readData("window.LANDSCAPE_CHANGES = [];", "LANDSCAPE_CHANGES"), []);
+});
+test("История отклоняет неожиданный формат снимка", () => {
+    assert.throws(() => readData("[]", "LANDSCAPE"), /Ожидалось присваивание/);
+    assert.throws(() => readData("window.LANDSCAPE_CHANGES = [];", "LANDSCAPE"), /Ожидалось присваивание/);
+    assert.throws(() => readData("window.LANDSCAPE = { items: undefined };", "LANDSCAPE"), SyntaxError);
+});
 const item = (maturity, updated = "2026-10-15") => ({ name: "git", added: "2026-06-01", updated, maturity, roles: ["разработчик", "администратор"] });
 test("Хранит переходы между значениями; даты и порядок ролей не создают событий", () => {
     const events = collect([
@@ -30,9 +46,7 @@ test("Генератор сохраняет текущие правки и не 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "landscape-history-"));
     const run = (command, args, options = {}) => execFileSync(command, args, { cwd: root, encoding: "utf8", ...options });
     try {
-        fs.mkdirSync(path.join(root, "scripts"));
         fs.mkdirSync(path.join(root, "app"));
-        fs.copyFileSync(path.join(__dirname, "../scripts/changes.js"), path.join(root, "scripts/changes.js"));
         const data = (maturity) => `window.LANDSCAPE = ${JSON.stringify({ items: [item(maturity)] })};\n`;
         fs.writeFileSync(path.join(root, "app/data.js"), data("продвинутое"));
         run("git", ["init", "-q"]);
@@ -41,17 +55,16 @@ test("Генератор сохраняет текущие правки и не 
         run("git", ["add", "app/data.js"]);
         run("git", ["commit", "-qm", "initial"]);
         fs.writeFileSync(path.join(root, "app/data.js"), data("базовое"));
-        run(process.execPath, ["scripts/changes.js"]);
+        generateHistory(root);
         const output = path.join(root, "app/changes.js");
-        const context = { window: {} };
-        require("node:vm").runInNewContext(fs.readFileSync(output, "utf8"), context);
-        const change = context.window.LANDSCAPE_CHANGES.find((event) => event.type === "updated");
+        const change = readData(fs.readFileSync(output, "utf8"), "LANDSCAPE_CHANGES")
+            .find((event) => event.type === "updated");
         assert.equal(change.changes[0].before, "продвинутое");
         assert.equal(change.changes[0].after, "базовое");
         const original = fs.readFileSync(output, "utf8");
         fs.writeFileSync(output, original.replace("window.LANDSCAPE_CHANGES", "window.LANDSCAPE_CHANGES  "));
         const formatted = fs.readFileSync(output, "utf8");
-        run(process.execPath, ["scripts/changes.js"]);
+        generateHistory(root);
         assert.equal(fs.readFileSync(output, "utf8"), formatted);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });

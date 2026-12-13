@@ -43,7 +43,10 @@ async function openHome(page, url = home, filters = {}) {
     await page.goto(url);
 }
 
-const search = (page) => page.locator("#search");
+const search = (page) =>
+    page
+        .locator("#search")
+        .and(page.getByRole("searchbox", { name: "Поиск инструмента" }));
 const chip = (page, name) =>
     page
         .locator(".chip")
