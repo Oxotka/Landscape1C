@@ -20,9 +20,9 @@ runs:
     - name: Validate survey bot
       shell: bash
       run: node bot/validate.js
-    - name: Run regression tests
+    - name: Run regression tests and check coverage
       shell: bash
-      run: node --test bot/test/*.test.js tests/*.test.js
+      run: npm run test:coverage -- --ci
     - name: Build public site
       shell: bash
       run: node scripts/build.js

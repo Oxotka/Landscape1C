@@ -21,6 +21,26 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/quality-gate
+      - name: Upload Node.js coverage
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: node-coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+      - name: SonarQube Cloud
+        if: >-
+          ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
+              github.actor != 'dependabot[bot]' &&
+              (github.event_name != 'pull_request' ||
+               github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
 
   browser:
     name: Browser regressions

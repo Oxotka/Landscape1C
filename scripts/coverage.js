@@ -1,15 +1,17 @@
 const { spawnSync } = require("node:child_process");
-const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
+const {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+} = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, relative, resolve, sep } = require("node:path");
 
 const root = resolve(__dirname, "..");
-const files = [
-    "app/app.js",
-    "app/detail.js",
-    "app/nav.js",
-    "app/analytics.js",
-    "app/onboarding.js",
+const baselineFiles = [
     "app/shared.js",
     "bot/bot.js",
     "bot/funnel.js",
@@ -21,12 +23,22 @@ const files = [
     "scripts/lib/survey-merge.js",
     "scripts/sitegen.js",
 ];
+const files = [
+    "app/app.js",
+    "app/detail.js",
+    "app/nav.js",
+    "app/analytics.js",
+    "app/onboarding.js",
+    ...baselineFiles,
+];
 const vmFiles = new Set(["app/analytics.js", "app/onboarding.js"]);
 const metrics = [
     ["Строки", "LH", "LF"],
     ["Ветви", "BRH", "BRF"],
     ["Функции", "FNH", "FNF"],
 ];
+const ci = process.argv.includes("--ci");
+const minimumLineCoverage = 78;
 
 function readCoverage(lcov) {
     const records = new Map();
@@ -49,6 +61,23 @@ function format(hits, total) {
     return total
         ? `${hits}/${total} (${((hits * 100) / total).toFixed(2)}%)`
         : "—";
+}
+
+function saveCoverageForCI(records, lcov, directory) {
+    const missing = baselineFiles.filter((file) => !records.has(file));
+    if (missing.length) {
+        throw new Error("В LCOV нет базовых файлов: " + missing.join(", "));
+    }
+    const baseline = baselineFiles.map((file) => records.get(file));
+    const hits = baseline.reduce((sum, record) => sum + Number(record.LH), 0);
+    const total = baseline.reduce((sum, record) => sum + Number(record.LF), 0);
+    if (!(total > 0 && hits * 100 >= total * minimumLineCoverage)) {
+        throw new Error(
+            `Покрытие строк базовых файлов — ${format(hits, total)}, минимум — ${minimumLineCoverage}%`,
+        );
+    }
+    mkdirSync(directory, { recursive: true });
+    copyFileSync(lcov, join(directory, "lcov.info"));
 }
 
 function printCoverage(records) {
@@ -87,6 +116,9 @@ function printCoverage(records) {
     });
 }
 
+module.exports = { baselineFiles, readCoverage, saveCoverageForCI };
+if (require.main !== module) return;
+
 const temp = mkdtempSync(join(tmpdir(), "landscape-coverage-"));
 try {
     const lcov = join(temp, "coverage.lcov");
@@ -97,6 +129,7 @@ try {
             ...files.map(
                 (file) => "--test-coverage-include=" + join(root, file),
             ),
+            "--test-coverage-include=" + __filename,
             "--test-reporter=dot",
             "--test-reporter-destination=stdout",
             "--test-reporter=lcov",
@@ -113,6 +146,9 @@ try {
         existsSync(lcov) ? readFileSync(lcov, "utf8") : "",
     );
     printCoverage(records);
+    if (ci && result.status === 0) {
+        saveCoverageForCI(records, lcov, join(root, "coverage"));
+    }
     console.log(
         `Итог Node-тестов — код выхода ${process.exitCode}${result.signal ? " (" + result.signal + ")" : ""}.`,
     );
