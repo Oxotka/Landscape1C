@@ -60,3 +60,17 @@ ESLint проверяет синтаксис и обращения к необъ
 
 Для локального запуска браузерных тестов и отчёта покрытия используйте
 [инструкцию этапа 007](specs/007-critical-scenario-coverage/quickstart.md).
+
+### Покрытие и SonarQube
+
+`npm run test:coverage -- --ci` проверяет минимум 78% строк по десяти
+базовым файлам и пишет `coverage/lcov.info`. Набор зафиксирован в
+`scripts/coverage.js`. В GitHub Actions отчёт доступен как артефакт
+`node-coverage`. Пять браузерных сценариев имеют отдельный результат.
+
+Для SonarQube Cloud импортируйте репозиторий в сервис, выберите анализ через
+GitHub Actions и отключите Automatic Analysis, если он включён. В настройках
+GitHub Actions задайте переменные `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY` и
+секрет `SONAR_TOKEN`. Сканер получает LCOV и ждёт решение SonarQube. На PR из
+форков и запусках Dependabot выполняются проверки покрытия и Playwright без
+сканера SonarQube. Общий статус для слияния — **Quality gate**.

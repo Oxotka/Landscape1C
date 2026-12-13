@@ -42,3 +42,4 @@ bot/RUNBOOK.local.md
 
 # Локальные результаты браузерных тестов
 /test-results/
+/coverage/
