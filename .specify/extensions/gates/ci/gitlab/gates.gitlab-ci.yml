@@ -1,0 +1,113 @@
+# spec-gates CI boundary — include or merge into .gitlab-ci.yml
+# (projected by /speckit.gates.ci gitlab)
+gates:
+  stage: test
+  image: node:26-slim
+  timeout: 20m
+  interruptible: true
+  variables:
+    # Full history: the MR check walks base..head for protected changes.
+    GIT_DEPTH: "0"
+  before_script:
+    # python3: the PR checks need it. curl: pr-check fetches a truncated MR
+    # description from the API (python3 is the fallback when curl is absent)
+    # and the shellcheck installer downloads with it. xz-utils: the
+    # shellcheck release is a .tar.xz.
+    - apt-get update -q && apt-get install -y -q jq git python3 curl xz-utils
+    # Install shellcheck at the version the project pins (mise.lock,
+    # mise.toml or .tool-versions), from the upstream release for this
+    # runner's architecture, refused unless it matches the checksums in
+    # .specify/gates/shellcheck.sha256 (Debian ships an older release whose
+    # findings differ; the parity gate fails on the drift). Without a pin
+    # (--pin exits 2), the distro package is installed instead: unpinned,
+    # so CI and local runs may disagree. Pins that conflict, or a mise file
+    # it cannot read, fail the job.
+    - |
+      pin=0
+      bash .specify/gates/install-shellcheck.sh --pin || pin=$?
+      if [ "$pin" -eq 0 ]; then
+        bash .specify/gates/install-shellcheck.sh
+      elif [ "$pin" -eq 2 ]; then
+        apt-get install -y -q shellcheck
+      else
+        exit "$pin"
+      fi
+    # Lockfile-pinned linters keep CI on the versions local runs use (the
+    # parity gate compares them); latest only when the repo pins nothing.
+    - if [ -f package-lock.json ]; then npm ci; else npm install -g prettier markdownlint-cli2; fi
+  script:
+    - bash .specify/gates/verify.sh --boundary ci
+    # A failure here means a BROKEN GATE (a canary violation was accepted,
+    # or a linter the policy enables is not installed), not a dirty tree.
+    - bash .specify/gates/canary.sh
+    # MR title/description against the commit-message rules, and
+    # Protected-Change declarations across the MR's commits, and the
+    # pre-commit secret and forbidden-file scan over each of them. Skips itself
+    # outside merge-request pipelines. Note: editing an MR title or
+    # description does not start a pipeline; re-run it after such edits.
+    # GitLab exposes the description from 16.7 and truncates long ones; then
+    # pr-check fetches the full text from the API with GATES_GITLAB_TOKEN (a
+    # masked CI/CD variable holding a read_api token) or CI_JOB_TOKEN. A
+    # truncated description it cannot fetch fails the job; before 16.7
+    # without a token only the title is checked (pr-check prints a notice).
+    # In an MR pipeline the check runs the BASE revision's pr-check.sh and
+    # lib against the MR checkout (GATES_RUNTIME_DIR), so an MR cannot
+    # replace the code that judges it. A base without pr-check.sh (the MR
+    # adopting spec-gates) runs the MR's own copy. This file still comes
+    # from the MR: protect it and .specify/gates/** with protected branches
+    # + CODEOWNERS (approval required).
+    # Renovate and Dependabot descriptions quote upstream release notes
+    # (emoji, third-party prose) nobody here wrote, so the description of an
+    # MR pipeline their bot user started is not checked; its title,
+    # protected changes and secrets are. GitLab names no MR author, so this
+    # goes by the user who started the pipeline (GITLAB_USER_LOGIN): a
+    # pipeline a person starts or retries checks the description. Put your
+    # bots' user names in bots.
+    # A bot that runs under a person's access token has that person's
+    # login, and is not detected this way. For that case, put the prefix of
+    # the bot's source branches in bot_branches (for example
+    # "renovate/"; several are separated by spaces). The description of an
+    # MR from such a branch of this project is then not checked either; an
+    # MR from a fork never matches. Whoever may push a branch picks its
+    # name, so set this only with a protected-branch rule (for example
+    # renovate/*) that lets no one but the bot's account push or create a
+    # branch under the prefix (the person whose token the bot uses still
+    # can). Empty, the default, matches nothing.
+    - |
+      set -e
+      bots="renovate-bot dependabot"
+      case " $bots " in
+        *" ${GITLAB_USER_LOGIN:-none} "*)
+          echo "pr-check: the MR pipeline was started by the bot user ${GITLAB_USER_LOGIN}; its description (quoted release notes) is not checked"
+          export CI_MERGE_REQUEST_DESCRIPTION="" CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED=false
+          ;;
+      esac
+      bot_branches=""
+      set -f
+      for p in $bot_branches; do
+        case "${CI_MERGE_REQUEST_SOURCE_PROJECT_ID:-fork}:${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" in
+          "${CI_MERGE_REQUEST_PROJECT_ID:-none}:$p"*)
+            echo "pr-check: the source branch ${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME} has the bot branch prefix $p; its description (quoted release notes) is not checked"
+            export CI_MERGE_REQUEST_DESCRIPTION="" CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED=false
+            ;;
+        esac
+      done
+      set +f
+      base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
+      if [ -z "$base" ]; then
+        bash .specify/gates/pr-check.sh
+      elif git cat-file -e "$base:.specify/gates/pr-check.sh" 2>/dev/null; then
+        rt="$(mktemp -d)"
+        git archive "$base" .specify/gates | tar -x -C "$rt"
+        echo "pr-check: running the base revision's pr-check.sh ($base)"
+        GATES_RUNTIME_DIR="$rt/.specify/gates" bash "$rt/.specify/gates/pr-check.sh"
+      else
+        echo "pr-check: the base ($base) has no pr-check.sh (adoption MR); running the merge request's own copy"
+        bash .specify/gates/pr-check.sh
+      fi
+  # A failed gate's full output is in the job log, in a collapsed section
+  # the job masks like any log line. No artifact is kept: an artifact is
+  # not masked (see How it works before adding one).
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
