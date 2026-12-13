@@ -63,6 +63,23 @@ function format(hits, total) {
         : "—";
 }
 
+function saveCoverageForCI(records, lcov, directory) {
+    const missing = baselineFiles.filter((file) => !records.has(file));
+    if (missing.length) {
+        throw new Error("В LCOV нет базовых файлов: " + missing.join(", "));
+    }
+    const baseline = baselineFiles.map((file) => records.get(file));
+    const hits = baseline.reduce((sum, record) => sum + Number(record.LH), 0);
+    const total = baseline.reduce((sum, record) => sum + Number(record.LF), 0);
+    if (!(total > 0 && hits * 100 >= total * minimumLineCoverage)) {
+        throw new Error(
+            `Покрытие строк базовых файлов — ${format(hits, total)}, минимум — ${minimumLineCoverage}%`,
+        );
+    }
+    mkdirSync(directory, { recursive: true });
+    copyFileSync(lcov, join(directory, "lcov.info"));
+}
+
 function printCoverage(records) {
     const rows = [];
     const measured = [];
@@ -99,6 +116,9 @@ function printCoverage(records) {
     });
 }
 
+module.exports = { baselineFiles, readCoverage, saveCoverageForCI };
+if (require.main !== module) return;
+
 const temp = mkdtempSync(join(tmpdir(), "landscape-coverage-"));
 try {
     const lcov = join(temp, "coverage.lcov");
@@ -109,6 +129,7 @@ try {
             ...files.map(
                 (file) => "--test-coverage-include=" + join(root, file),
             ),
+            "--test-coverage-include=" + __filename,
             "--test-reporter=dot",
             "--test-reporter-destination=stdout",
             "--test-reporter=lcov",
@@ -126,21 +147,7 @@ try {
     );
     printCoverage(records);
     if (ci && result.status === 0) {
-        const missing = baselineFiles.filter((file) => !records.has(file));
-        if (missing.length) {
-            throw new Error("В LCOV нет базовых файлов: " + missing.join(", "));
-        }
-        const baseline = baselineFiles.map((file) => records.get(file));
-        const hits = baseline.reduce((sum, record) => sum + Number(record.LH), 0);
-        const total = baseline.reduce((sum, record) => sum + Number(record.LF), 0);
-        if (!(total > 0 && hits * 100 >= total * minimumLineCoverage)) {
-            throw new Error(
-                `Покрытие строк базовых файлов — ${format(hits, total)}, минимум — ${minimumLineCoverage}%`,
-            );
-        }
-        const directory = join(root, "coverage");
-        mkdirSync(directory, { recursive: true });
-        copyFileSync(lcov, join(directory, "lcov.info"));
+        saveCoverageForCI(records, lcov, join(root, "coverage"));
     }
     console.log(
         `Итог Node-тестов — код выхода ${process.exitCode}${result.signal ? " (" + result.signal + ")" : ""}.`,
