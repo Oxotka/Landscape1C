@@ -8,9 +8,15 @@
 
 ## Автоматические проверки и публикация
 
-Версия Node.js для разработки и CI задана в `.node-version` (24). Workflow
-`validate.yml` выполняет валидацию каталога, проверку очередей бота, все тесты
-`bot/test/*.test.js` и `tests/*.test.js`, затем сборку публичного сайта.
-`deploy.yml` выполняет эти же проверки перед отправкой артефакта в GitHub Pages;
-любой неуспешный шаг останавливает публикацию. Оба workflow используют
-Ubuntu 24.04 и актуальные действия GitHub с Node.js 24.
+Версия Node.js задана в `.node-version` (24). Оба workflow на Ubuntu 24.04
+вызывают [общую action](../.github/actions/quality-gate/action.yml) после checkout
+с полной историей. Она выполняет `npm ci`, `npm run lint`, оба валидатора,
+регрессионные тесты и сборку сайта.
+
+`validate.yml` выдаёт статус `Quality gate` на PR в main, push в main и при
+ручном запуске. Задание получает только `contents: read`.
+
+`deploy.yml` запускается при push в main и вручную. Задание сборки с
+`contents: read` загружает `dist/` только после успешного гейта. Отдельное
+задание с `pages: write` и `id-token: write` ожидает успешной сборки и
+публикует артефакт этого запуска в окружении `github-pages`.

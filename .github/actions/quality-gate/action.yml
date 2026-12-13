@@ -1,0 +1,28 @@
+name: Run quality checks
+description: Install dependencies, check the project and build the public site
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v7.1.0
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+    - name: Run ESLint
+      shell: bash
+      run: npm run lint
+    - name: Validate catalog
+      shell: bash
+      run: node scripts/validate.js
+    - name: Validate survey bot
+      shell: bash
+      run: node bot/validate.js
+    - name: Run regression tests
+      shell: bash
+      run: node --test bot/test/*.test.js tests/*.test.js
+    - name: Build public site
+      shell: bash
+      run: node scripts/build.js
