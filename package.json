@@ -4,11 +4,17 @@
   "scripts": {
     "lint": "eslint \"app/**/*.js\" \"bot/**/*.js\" \"scripts/**/*.js\" \"tests/**/*.js\" promo/genqr.js",
     "test:browser": "playwright test",
-    "test:coverage": "node scripts/coverage.js"
+    "test:coverage": "node scripts/coverage.js",
+    "test:browser:coverage": "BROWSER_COVERAGE=1 playwright test && node tests/browser/coverage-report.js",
+    "pretest:browser:coverage": "node -e \"require('node:fs').rmSync('coverage/browser-raw', { recursive: true, force: true })\""
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
     "eslint": "9.39.5",
-    "globals": "16.4.0"
+    "globals": "16.4.0",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0",
+    "v8-to-istanbul": "9.3.0"
   }
 }

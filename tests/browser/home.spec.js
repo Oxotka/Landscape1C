@@ -2,7 +2,7 @@ const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { resolve } = require("node:path");
 const { createInterface } = require("node:readline");
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./coverage");
 
 let server;
 let home;
