@@ -66,7 +66,7 @@
 
         const more = document.createElement("a");
         more.href = scriptPath
-            ? scriptPath.replace(/[^/]*$/, "privacy.html")
+            ? new URL("privacy.html", scriptPath).href
             : "privacy.html";
         more.textContent = "Подробнее";
         copy.append(title, text, more);

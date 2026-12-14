@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "app/analytics.js"), "utf8");
 
-function runAnalytics({ choice = null } = {}) {
+function runAnalytics({ choice = null, scriptPath } = {}) {
     const values = new Map();
     if (choice) values.set("landscapeAnalytics", choice);
 
@@ -49,6 +49,7 @@ function runAnalytics({ choice = null } = {}) {
     const document = {
         body,
         head,
+        currentScript: scriptPath ? { src: scriptPath } : null,
         contains: (item) => !item.removed,
         createElement: makeNode,
         querySelector() {
@@ -62,7 +63,7 @@ function runAnalytics({ choice = null } = {}) {
         getItem: (key) => values.get(key) || null,
         setItem: (key, value) => values.set(key, value),
     };
-    const context = { document, localStorage, window: null };
+    const context = { document, localStorage, URL, window: null };
     context.window = context;
 
     vm.runInNewContext(source, context, { filename: "analytics.js" });
@@ -85,6 +86,15 @@ function runAnalytics({ choice = null } = {}) {
         },
     };
 }
+
+test("Открывает политику рядом со скриптом, даже если его параметры содержат слеш", () => {
+    const page = runAnalytics({
+        scriptPath: "file:///site/analytics.js?context=a/b",
+    });
+    page.dispatch("landscape:detail-closed");
+    const link = page.banner().children[0].children.find((node) => node.tagName === "A");
+    assert.equal(link.href, "file:///site/privacy.html");
+});
 
 test("не загружает Метрику после отказа", () => {
     const page = runAnalytics({ choice: "deny" });
