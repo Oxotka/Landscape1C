@@ -105,6 +105,17 @@
         return surveyCache.get(name) || null;
     };
 
+    function renderSchemeAssets(fonts, logos, render) {
+        const fontRender = Promise.resolve(fonts)
+            .catch((error) => console.error("Шрифты схемы:", error))
+            .then(render)
+            .catch((error) => console.error("Отрисовка схемы:", error));
+        const logoRender = logos
+            .then(render)
+            .catch((error) => console.error("Логотипы схемы:", error));
+        return Promise.all([fontRender, logoRender]);
+    }
+
     window.LandscapeUI = {
         wbr,
         logoMarkup,
@@ -113,6 +124,7 @@
         plural,
         slugOf,
         surveyOf,
+        renderSchemeAssets,
     };
 
     // ── Общие отборы между страницами (localStorage) ──

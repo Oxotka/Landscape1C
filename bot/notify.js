@@ -65,7 +65,7 @@ if (!yes) {
     process.exit(0);
 }
 
-(async () => {
+void (async () => {
     let ok = 0,
         gone = 0,
         failed = 0;
@@ -86,7 +86,4 @@ if (!yes) {
         `Отправлено: ${ok}, недоступны (блок/удален): ${gone}, ошибки: ${failed}`,
     );
     process.exitCode = failed ? 1 : 0;
-})().catch((error) => {
-    console.error("Рассылка:", error.message);
-    process.exitCode = 1;
-});
+})();
