@@ -97,3 +97,17 @@ test("Рендер логотипов запускает системный Quic
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /всего PNG готово: 1/);
 });
+
+test("Отчёт покрытия включает рендер логотипов", (t) => {
+    const result = run(t, "../scripts/coverage", `
+        const assert = require("node:assert/strict");
+        require("node:child_process").spawnSync = (command, args) => {
+            assert.equal(command, process.execPath);
+            const source = ${JSON.stringify(require.resolve("../bot/render-logos"))};
+            assert.ok(args.includes("--test-coverage-include=" + source));
+            return { status: 0 };
+        };
+    `);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Итог Node-тестов — код выхода 0/);
+});
