@@ -23,3 +23,20 @@ test("Локальная копия — доска, поиск и карточк
     ).toBeVisible();
     expect(new URL(page.url()).protocol).toBe("file:");
 });
+
+test("Схема рисует постер при отказе шрифтов и ожидании логотипов", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny");
+        Object.defineProperty(globalThis.document.fonts, "ready", {
+            get: () => Promise.reject(new Error("Тестовый сбой загрузки шрифтов")),
+        });
+        globalThis.fetch = () => new Promise(() => {});
+    });
+    await page.goto(
+        pathToFileURL(resolve(__dirname, "../../app/scheme.html")).href,
+    );
+    await expect(page.locator("#scheme-wrap > svg")).toBeVisible();
+    expect(errors).toEqual([]);
+});

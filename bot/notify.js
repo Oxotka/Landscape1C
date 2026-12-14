@@ -85,5 +85,8 @@ if (!yes) {
     console.log(
         `Отправлено: ${ok}, недоступны (блок/удален): ${gone}, ошибки: ${failed}`,
     );
-    process.exit(0);
-})();
+    process.exitCode = failed ? 1 : 0;
+})().catch((error) => {
+    console.error("Рассылка:", error.message);
+    process.exitCode = 1;
+});

@@ -1532,11 +1532,14 @@
     // шрифты (грузятся быстрее ~150 логотипов), иначе замеры текста и раскладка
     // разойдутся со вторым проходом и постер дернется. render() всегда читает
     // актуальный logosReady, поэтому порядок этих двух .then не важен.
-    if (document.fonts && document.fonts.ready)
-        document.fonts.ready.then(render);
-    else render();
-    preloadLogos().then(() => {
-        logosReady = true;
-        render(); // логотипы догрузились — заполняем их места
-    });
+    Promise.resolve(document.fonts?.ready)
+        .catch((error) => console.error("Шрифты схемы:", error))
+        .then(render)
+        .catch((error) => console.error("Отрисовка схемы:", error));
+    preloadLogos()
+        .then(() => {
+            logosReady = true;
+            render(); // логотипы догрузились — заполняем их места
+        })
+        .catch((error) => console.error("Логотипы схемы:", error));
 })();
