@@ -131,6 +131,7 @@ try {
             ),
             "--test-coverage-include=" + __filename,
             "--test-coverage-include=" + join(root, "bot/notify.js"),
+            "--test-coverage-include=" + join(root, "scripts/build.js"),
             "--test-reporter=dot",
             "--test-reporter-destination=stdout",
             "--test-reporter=lcov",
