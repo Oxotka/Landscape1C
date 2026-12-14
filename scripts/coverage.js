@@ -134,6 +134,7 @@ try {
             "--test-coverage-include=" + join(root, "scripts/build.js"),
             "--test-coverage-include=" + join(root, "scripts/cachebust.js"),
             "--test-coverage-include=" + join(root, "bot/remind.js"),
+            "--test-coverage-include=" + join(root, "bot/render-logos.js"),
             "--test-coverage-include=" + join(root, "scripts/repostats.js"),
             "--test-coverage-include=" + join(root, "scripts/linkcheck.js"),
             "--test-reporter=dot",

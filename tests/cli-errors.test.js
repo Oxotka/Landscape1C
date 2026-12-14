@@ -70,3 +70,30 @@ test("Сбой вывода прогресса проверки ссылок в�
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /Проверка ссылок:.*progress unavailable/);
 });
+
+test("Рендер логотипов запускает системный Quick Look при пустом PATH", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "landscape-logos-"));
+    t.after(() => rmSync(directory, { force: true, recursive: true }));
+    const logo = "test.svg";
+    writeFileSync(join(directory, logo), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"/>');
+    const result = run(t, "../bot/render-logos", `
+        const assert = require("node:assert/strict");
+        const { writeFileSync } = require("node:fs");
+        const { join } = require("node:path");
+        const dir = ${JSON.stringify(directory)};
+        Object.defineProperty(process, "platform", { value: "darwin" });
+        require.cache[${JSON.stringify(require.resolve("../bot/lib/quiz"))}] = {
+            exports: { L: { items: [{ logo: ${JSON.stringify(logo)} }] } },
+        };
+        require.cache[${JSON.stringify(require.resolve("../bot/lib/logos"))}] = {
+            exports: { LOGOS: dir, PNG: join(dir, "png") },
+        };
+        require("node:child_process").execFileSync = (command, args) => {
+            assert.equal(command, "/usr/bin/qlmanage");
+            assert.deepEqual(args, ["-t", "-s", "512", "-o", join(dir, "png"), join(dir, "test.svg")]);
+            writeFileSync(join(dir, "png", "test.svg.png"), "");
+        };
+    `, [], { PATH: "" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /всего PNG готово: 1/);
+});
