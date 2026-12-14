@@ -160,7 +160,7 @@
     function wrapText(text, maxW, weight, size, maxLines) {
         const units = [];
         text.split(/\s+/).forEach((word, wi) => {
-            const parts = word.match(/[^.:/-]*[.:/-]+|[^.:/-]+/g) || [word];
+            const parts = word.match(/[^.:/-]+[.:/-]*|[.:/-]+/g) || [word];
             parts.forEach((p, pi) =>
                 units.push({ t: p, sp: pi === 0 && wi > 0 }),
             );
@@ -212,8 +212,8 @@
         if (!root || doc.querySelector("parsererror")) return null;
         let vb = root.getAttribute("viewBox");
         if (!vb) {
-            const w = parseFloat(root.getAttribute("width")) || 24;
-            const h = parseFloat(root.getAttribute("height")) || 24;
+            const w = Number.parseFloat(root.getAttribute("width")) || 24;
+            const h = Number.parseFloat(root.getAttribute("height")) || 24;
             vb = `0 0 ${w} ${h}`;
         }
         // Чистим редакторский мусор (Inkscape/Affinity/RDF-метаданные): служебные
