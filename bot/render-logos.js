@@ -50,7 +50,7 @@ const todo = svgLogos.filter(
 );
 if (todo.length) {
     execFileSync(
-        "qlmanage",
+        "/usr/bin/qlmanage",
         ["-t", "-s", "512", "-o", PNG, ...todo.map(svgSrc)],
         {
             stdio: "ignore",
