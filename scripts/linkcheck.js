@@ -57,4 +57,7 @@ async function check(url) {
   broken.forEach(([url, why]) => {
     console.log(`  - ${url} — ${why} (${urls.get(url).join(", ")})`);
   });
-})();
+})().catch((error) => {
+  console.error("Проверка ссылок:", error);
+  process.exitCode = 1;
+});

@@ -89,4 +89,7 @@ async function fetchStat(repo, token) {
   console.log(
     `✓ repostats: ${Object.keys(repos).length} репозиториев (пропущено без API: ${skipped}, ошибок: ${failed}) → ${path.relative(ROOT, OUT)}`,
   );
-})();
+})().catch((error) => {
+  console.error("Метрики репозиториев:", error);
+  process.exitCode = 1;
+});
