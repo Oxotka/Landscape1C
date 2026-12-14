@@ -152,4 +152,7 @@ const flush = () => {
         `Отправлено: ${ok}, недоступны (блок/удален): ${gone}, ошибки: ${failed}`,
     );
     process.exit(failed ? 1 : 0);
-})();
+})().catch((error) => {
+    console.error("Напоминания:", error);
+    process.exitCode = 1;
+});

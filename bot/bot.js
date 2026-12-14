@@ -832,4 +832,7 @@ if (require.main === module)
                 await new Promise((r) => setTimeout(r, 3000));
             }
         }
-    })();
+    })().catch((error) => {
+        console.error("Запуск бота:", error);
+        process.exitCode = 1;
+    });
