@@ -38,3 +38,23 @@ test("Сборка запускает все этапы тем же Node.js да
     assert.equal(readFileSync(join(dist, "index.html"), "utf8"), "публичная страница");
     assert.equal(readFileSync(join(dist, "tools", "card.html"), "utf8"), "карточка");
 });
+
+test("Cache-bust выводит обновлённые ассеты в порядке кодовых единиц", (t) => {
+    const root = mkdtempSync(join(tmpdir(), "landscape-cachebust-"));
+    t.after(() => rmSync(root, { force: true, recursive: true }));
+    const app = join(root, "app");
+    mkdirSync(app);
+    const assets = ["z.js", "A.js", "m.js"];
+    for (const asset of assets) writeFileSync(join(app, asset), "");
+    writeFileSync(join(app, "index.html"), assets.map(
+        (asset) => `<script src="${asset}?v=0"></script>`,
+    ).join("\n"));
+
+    const result = spawnSync(process.execPath, [
+        "-e", 'const { cachebust } = require(process.argv[1]); cachebust(process.argv[2]); cachebust(process.argv[2]);',
+        require.resolve("../scripts/cachebust"), app,
+    ], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /ассеты: A\.js, m\.js, z\.js/);
+    assert.match(result.stdout, /всё актуально/);
+});
