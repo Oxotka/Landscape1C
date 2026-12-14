@@ -18,7 +18,7 @@ function readData(source, name) {
     return JSON.parse(json);
 }
 function equal(a, b) {
-    const normalize = (v) => Array.isArray(v) && v.every((x) => typeof x === "string") ? [...v].sort() : v ?? null;
+    const normalize = (v) => Array.isArray(v) && v.every((x) => typeof x === "string") ? v.toSorted((a, b) => a < b ? -1 : Number(a > b)) : v ?? null;
     return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 }
 function collect(snapshots) {

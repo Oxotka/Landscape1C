@@ -235,3 +235,20 @@ test("Общая карточка — открытие из выдачи и по
         await context.close();
     }
 });
+
+test("Граф показывает двусторонний аналог как одну связь", async ({ page }) => {
+    await page.route(/\/data\.js\?/, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+            response,
+            body: (await response.text()) + `
+                const sample = window.LANDSCAPE.items.find((item) => !item.hidden);
+                window.LANDSCAPE.items = [
+                    { ...sample, name: "Я", analogs: ["A"], depends: [] },
+                    { ...sample, name: "A", analogs: ["Я"], depends: [] },
+                ];`,
+        });
+    });
+    await page.goto(new URL("graph.html", home).href);
+    await expect(page.locator("#graph-hint")).toHaveText("2 инструмента · 1 связь · 0 без связей");
+});

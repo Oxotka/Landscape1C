@@ -109,7 +109,7 @@
         const a = byName[aName],
             b = byName[bName];
         if (!a || !b || a === b) return;
-        const key = [a.id, b.id].sort().join("∞");
+        const key = a.id < b.id ? `${a.id}∞${b.id}` : `${b.id}∞${a.id}`;
         if (seen.has(key)) return;
         seen.add(key);
         links.push({ a, b, type });
