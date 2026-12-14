@@ -130,6 +130,7 @@ try {
                 (file) => "--test-coverage-include=" + join(root, file),
             ),
             "--test-coverage-include=" + __filename,
+            "--test-coverage-include=" + join(root, "bot/notify.js"),
             "--test-reporter=dot",
             "--test-reporter-destination=stdout",
             "--test-reporter=lcov",

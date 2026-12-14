@@ -11,7 +11,7 @@
     const ROLES = D.axes.role.values;
 
     // Сортировка карточек внутри категории — общая с главной (shared.js)
-    const sortItems = window.LandscapeUI.sortItems;
+    const { sortItems, renderSchemeAssets } = window.LandscapeUI;
 
     // ── Состояние ─────────────────────────────
     // Пусто = без ограничения по оси (как в графе). Между осями — И, внутри оси — ИЛИ.
@@ -326,6 +326,7 @@
             const res = await fetch("qr.svg");
             if (res.ok) qrCode = processSVG(await res.text(), "qr_");
         } catch (e) {}
+        logosReady = true;
     }
 
     // ── Отборы (как в графе: роль + зрелость, пусто = все) ──
@@ -1532,11 +1533,5 @@
     // шрифты (грузятся быстрее ~150 логотипов), иначе замеры текста и раскладка
     // разойдутся со вторым проходом и постер дернется. render() всегда читает
     // актуальный logosReady, поэтому порядок этих двух .then не важен.
-    if (document.fonts && document.fonts.ready)
-        document.fonts.ready.then(render);
-    else render();
-    preloadLogos().then(() => {
-        logosReady = true;
-        render(); // логотипы догрузились — заполняем их места
-    });
+    void renderSchemeAssets(document.fonts?.ready, preloadLogos(), render);
 })();

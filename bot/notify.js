@@ -65,7 +65,7 @@ if (!yes) {
     process.exit(0);
 }
 
-(async () => {
+void (async () => {
     let ok = 0,
         gone = 0,
         failed = 0;
@@ -85,5 +85,5 @@ if (!yes) {
     console.log(
         `Отправлено: ${ok}, недоступны (блок/удален): ${gone}, ошибки: ${failed}`,
     );
-    process.exit(0);
+    process.exitCode = failed ? 1 : 0;
 })();
