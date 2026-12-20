@@ -101,6 +101,6 @@ test("Локальный агрегат опроса не заменяет оп�
     );
     assert.match(command, /source \.survey-live\.env/);
     assert.doesNotMatch(command, /194\.87\.62\.61/);
-    assert.match(command, /nohup python3 scripts\/serve\.py/);
+    assert.match(command, /nohup python3 -m http\.server 8123 --bind 127\.0\.0\.1 --directory app/);
     assert.doesNotMatch(command, />[^|\n]*answers[^|\n]*\.jsonl/);
 });

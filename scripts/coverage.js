@@ -29,6 +29,9 @@ const files = [
     "app/nav.js",
     "app/analytics.js",
     "app/onboarding.js",
+    "scripts/validate.js",
+    "bot/lib/max.js",
+    "bot/lib/telegram.js",
     ...baselineFiles,
 ];
 const vmFiles = new Set(["app/analytics.js", "app/onboarding.js"]);

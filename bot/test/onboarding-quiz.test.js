@@ -43,6 +43,7 @@ test("онбординг → квиз → чекпоинт → пауза → п
     await onCallback(cb("ok:", 0));
     assert.equal(state[CHAT].step, "quiz");
     assert.equal(state[CHAT].pos, 0);
+    const firstCard = state[CHAT].cardMsg;
     const queueLen = state[CHAT].queue.length;
     assert.ok(
         queueLen >= 15,
@@ -54,6 +55,11 @@ test("онбординг → квиз → чекпоинт → пауза → п
         const tool = state[CHAT].queue[state[CHAT].pos];
         await onCallback(cb("a:не знаю", state[CHAT].cardMsg));
         assert.equal(state[CHAT].answered.at(-1), tool);
+        if (i === 0) {
+            await onCallback(cb("a:не знаю", firstCard));
+            assert.equal(state[CHAT].pos, 1);
+            assert.deepEqual(state[CHAT].answered, [tool]);
+        }
     }
     assert.equal(state[CHAT].pos, 9);
     assert.equal(state[CHAT].step, "quiz");

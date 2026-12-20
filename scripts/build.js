@@ -7,7 +7,6 @@ const { execFileSync } = require("child_process");
 
 // Не нужно на публичном хостинге (только локальная разработка / артефакты).
 const EXCLUDE = new Set([
-  "editor.html", "editor.js", "editor.css",   // редактор разметки — пишет в data.js, только локально
   "survey2026-live.js", "survey2026-live.js.tmp", // локальные агрегаты боевой волны
   ".DS_Store",
 ]);

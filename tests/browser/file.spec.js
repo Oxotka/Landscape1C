@@ -1,3 +1,4 @@
+const { readFile } = require("node:fs/promises");
 const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { test, expect } = require("./coverage");
@@ -158,4 +159,58 @@ test("Мобильная история показывает причину ск
     await meta.click();
     await search.click();
     await expect(meta).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Схема меняет ориентацию и экспортирует только выбранные инструменты", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.addInitScript(() =>
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
+    );
+    await page.goto(
+        pathToFileURL(resolve(__dirname, "../../app/scheme.html")).href,
+    );
+    const poster = page.locator("#scheme-wrap > svg");
+    const toggles = page.locator("#scheme-toggles");
+    await expect(poster).toBeVisible();
+    await expect(poster).toContainText("PostgreSQL");
+    await toggles.getByRole("button", { name: "разработчик", exact: true }).click();
+    await expect(poster).toContainText("SonarQube");
+    await expect(poster).not.toContainText("PostgreSQL");
+
+    const portrait = toggles.getByRole("button", { name: "портрет", exact: true });
+    const landscapeBox = await poster.getAttribute("viewBox");
+    await portrait.click();
+    await expect(portrait).toHaveAttribute("aria-pressed", "true");
+    await expect(poster).not.toHaveAttribute("viewBox", landscapeBox);
+
+    const downloads = page.locator("#bar-dl");
+    for (const [label, filename] of [
+        ["Mind map (.mm)", "landscape-scheme.mm"],
+        ["SVG", "landscape-scheme.svg"],
+        ["PNG", "landscape-scheme.png"],
+        ["PDF", "landscape-scheme.pdf"],
+    ]) {
+        await downloads.getByRole("button", { name: "Скачать", exact: true }).click();
+        const [file] = await Promise.all([
+            page.waitForEvent("download"),
+            downloads.getByRole("button", { name: label, exact: true }).click(),
+        ]);
+        expect(file.suggestedFilename()).toBe(filename);
+        const content = await readFile(await file.path());
+        if (label === "PNG") {
+            expect(content.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+        } else if (label === "PDF") {
+            expect(content.subarray(0, 5).toString()).toBe("%PDF-");
+        } else {
+            const text = content.toString();
+            expect(text).toContain("SonarQube");
+            expect(text).not.toContain("PostgreSQL");
+        }
+    }
+
+    await toggles.getByRole("button", { name: "Сбросить ✕", exact: true }).click();
+    await expect(poster).toContainText("PostgreSQL");
+    await expect(portrait).toHaveAttribute("aria-pressed", "true");
 });
