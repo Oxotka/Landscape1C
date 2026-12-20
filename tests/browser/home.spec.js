@@ -78,10 +78,23 @@ test("Поиск — название, синоним, пустая выдача
     await search(page).fill("сонаркуб");
     await expect(card(page, "SonarQube")).toBeVisible();
 
-    await search(page).fill("нет-такого-инструмента-007");
-    await expect(page.locator("#empty")).toBeVisible();
-    await expect(page.locator("#board .card")).toHaveCount(0);
-    await search(page).clear();
+    await test.step("Без совпадений показываем пустую выдачу и форму с запросом", async () => {
+        const query = "нет-такого-инструмента-007";
+        await search(page).fill(query);
+        const empty = page.locator("#empty");
+        await expect(empty).toBeVisible();
+        await expect(empty).toContainText("Не нашлось таких инструментов");
+        await expect(page.locator("#fallback-note")).toBeHidden();
+        await expect(page.locator("#board .card")).toHaveCount(0);
+        const proposal = empty.getByRole("link", { name: "Предложить на GitHub" });
+        await expect(proposal).toBeVisible();
+        const href = new URL(await proposal.getAttribute("href"));
+        expect(href.searchParams.get("name")).toBe(query);
+    });
+    await test.step("Очистка запроса возвращает карточки и сохраняет роль", async () => {
+        await search(page).clear();
+        await expect(page.locator("#empty")).toBeHidden();
+    });
     await expect(developer).toHaveAttribute("aria-pressed", "true");
     await expect(card(page, "TurboConf")).toBeVisible();
     await expect(card(page, "PostgreSQL")).toHaveCount(0);
@@ -132,6 +145,77 @@ test("Отборы — ИЛИ внутри роли, И с контекстом 
     await franchise.click();
     await expect(sonar).toBeVisible();
     await expect(analyst).toHaveCount(0);
+});
+
+test("Если отбор скрыл совпадение, поиск показывает его и сохраняет отбор", async ({ page }) => {
+    await openHome(page);
+    const developer = chip(page, "разработчик");
+    const excluded = card(page, "Postgres Pro");
+    const fallback = page.locator("#fallback-note");
+    await test.step("В режиме разработчика Postgres Pro отсутствует", async () => {
+        await developer.click();
+        await expect(excluded).toHaveCount(0);
+    });
+    await test.step("По запросу карточка доступна с пояснением", async () => {
+        await search(page).fill("Postgres Pro");
+        await expect(excluded).toBeVisible();
+        await expect(fallback).toContainText("показываем подходящие без отборов");
+        await expect(fallback).toBeVisible();
+        await expect(page.locator("#empty")).toBeHidden();
+        await expect(developer).toHaveAttribute("aria-pressed", "true");
+    });
+    await test.step("Очистка запроса возвращает обычную выдачу с отбором", async () => {
+        await search(page).clear();
+        await expect(excluded).toHaveCount(0);
+        await expect(fallback).toBeHidden();
+    });
+});
+
+test("Неизвестный адрес карточки оставляет карту доступной", async ({ page }) => {
+    const url = new URL(home);
+    url.searchParams.set("tool", "net-takoy-kartochki-009");
+    await test.step("Карта открывается по устаревшей ссылке без пустой карточки", async () => {
+        await openHome(page, url.href);
+        await expect(card(page, "SonarQube")).toBeVisible();
+        await expect(page.getByRole("dialog")).toBeHidden();
+    });
+    await test.step("Действующая карточка открывается с той же карты", async () => {
+        await card(page, "SonarQube").click();
+        await expect(page.getByRole("dialog").getByRole("heading", { name: "SonarQube" })).toBeVisible();
+        expect(params(page).tool).toBe("sonarqube");
+    });
+});
+
+test("404 на вложенном адресе помогает вернуться на карту", async ({ page }) => {
+    const missing = new URL("tools/net-takoy-stranitsy-009.html", home).href;
+    await page.addInitScript(() => {
+        globalThis.localStorage.setItem("onboarding_stage", "done");
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny");
+    });
+    // В CI статический сервер повторяет поведение Pages только на этом URL.
+    await page.route(missing, async (route) => {
+        const original = await route.fetch();
+        if (original.status() !== 404) return route.fulfill({ response: original });
+        await route.fulfill({
+            path: resolve(__dirname, "../../app/404.html"),
+            status: 404,
+            contentType: "text/html; charset=utf-8",
+        });
+    });
+    await test.step("Отсутствующая страница отвечает 404 и загружает оформление", async () => {
+        const stylesheet = page.waitForResponse((response) =>
+            new URL(response.url()).pathname === "/styles.css",
+        );
+        const response = await page.goto(missing);
+        expect(response.status()).toBe(404);
+        expect((await stylesheet).ok()).toBe(true);
+        await expect(page.getByRole("heading", { name: "Такой страницы на карте нет" })).toBeVisible();
+    });
+    await test.step("Ссылка с 404 ведёт на главную", async () => {
+        await page.getByRole("link", { name: "На главную" }).click();
+        await expect(page).toHaveURL(home);
+        await expect(card(page, "SonarQube")).toBeVisible();
+    });
 });
 
 test("Адрес — восстановление запроса и отборов поверх хранилища", async ({
