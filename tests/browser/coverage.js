@@ -26,6 +26,8 @@ async function saveCoverage(page, testInfo) {
     const result = [];
     for (const { url, scriptId, functions } of entries) {
         const source = new URL(url);
+        // Встроенные скрипты Chromium связывает с URL документа, в том числе 404.
+        if (!source.pathname.endsWith(".js")) continue;
         let path;
         if (source.protocol === "file:") {
             path = fileURLToPath(source);
