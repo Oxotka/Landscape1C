@@ -1,9 +1,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { tmpdir } = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
-const { validateCatalog } = require("../scripts/validate");
+const { validateCatalog, runValidation } = require("../scripts/validate");
 
 const root = path.join(__dirname, "..");
 const context = { window: {} };
@@ -57,3 +58,19 @@ for (const [name, fields, message] of [
         assert.match(validate(fields).join("\n"), message);
     });
 }
+
+test("Точка входа валидатора сообщает результат и ошибку чтения данных опроса", (t) => {
+    const log = t.mock.method(console, "log", () => {});
+    const error = t.mock.method(console, "error", () => {});
+    assert.equal(runValidation(), 0);
+    assert.match(log.mock.calls[0].arguments[0], /Данные валидны/);
+
+    const app = fs.mkdtempSync(path.join(tmpdir(), "landscape-validation-"));
+    t.after(() => fs.rmSync(app, { recursive: true, force: true }));
+    fs.copyFileSync(path.join(root, "app/data.js"), path.join(app, "data.js"));
+    fs.symlinkSync(path.join(root, "app/logos"), path.join(app, "logos"), "junction");
+    assert.equal(runValidation(app), 1);
+    assert.ok(error.mock.calls.some(({ arguments: [message] }) =>
+        message.includes("отсутствует app/survey2026.js"),
+    ));
+});

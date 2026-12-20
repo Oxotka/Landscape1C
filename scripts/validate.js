@@ -186,8 +186,7 @@ function validateCatalog({ app, data: D, survey, source: real }) {
   return errors;
 }
 
-if (require.main === module) {
-  const app = path.join(__dirname, "..", "app");
+function runValidation(app = path.join(__dirname, "..", "app")) {
   const dataPath = path.join(app, "data.js");
   const surveyPath = path.join(app, "survey2026.js");
   global.window = {};
@@ -204,11 +203,13 @@ if (require.main === module) {
   if (errors.length) {
     console.error(`✗ Найдено проблем: ${errors.length}`);
     errors.forEach((e) => console.error("  - " + e));
-    process.exit(1);
+    return 1;
   }
   console.log(
     `✓ Данные валидны: ${data.items.length} карточек, ${data.categories.length} категорий, ${data.blocks ? data.blocks.length : 0} блоков`
   );
+  return 0;
 }
 
-module.exports = { validateCatalog };
+if (require.main === module) process.exitCode = runValidation();
+module.exports = { validateCatalog, runValidation };
