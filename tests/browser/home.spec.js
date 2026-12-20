@@ -35,10 +35,12 @@ async function openHome(page, url = home, filters = {}) {
     await page.addInitScript((filters) => {
         globalThis.localStorage.setItem("onboarding_stage", "done");
         globalThis.localStorage.setItem("landscapeAnalytics", "deny");
-        globalThis.localStorage.setItem(
-            "landscapeFilters",
-            JSON.stringify(filters),
-        );
+        if (globalThis.localStorage.getItem("landscapeFilters") === null) {
+            globalThis.localStorage.setItem(
+                "landscapeFilters",
+                JSON.stringify(filters),
+            );
+        }
     }, filters);
     await page.goto(url);
 }
@@ -140,7 +142,7 @@ test("Адрес — восстановление запроса и отборо
     await chip(page, "разработчик").click();
     await chip(page, "продукты").click();
     await search(page).fill("сонаркуб");
-    expect(params(page)).toEqual({
+    await expect.poll(() => params(page)).toEqual({
         role: "разработчик",
         context: "продукты",
         q: "сонаркуб",
@@ -198,7 +200,7 @@ test("Общая карточка — открытие из выдачи и по
     await chip(page, "разработчик").click();
     await search(page).fill("sonarqube");
     const filters = { role: "разработчик", q: "sonarqube" };
-    expect(params(page)).toEqual(filters);
+    await expect.poll(() => params(page)).toEqual(filters);
     await card(page, "SonarQube").click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -236,7 +238,7 @@ test("Общая карточка — открытие из выдачи и по
     }
 });
 
-test("Граф показывает двусторонний аналог как одну связь", async ({ page }) => {
+test("Граф пересчитывает видимые инструменты и связи при отборе", async ({ page }) => {
     await page.route(/\/data\.js\?/, async (route) => {
         const response = await route.fetch();
         await route.fulfill({
@@ -244,11 +246,169 @@ test("Граф показывает двусторонний аналог как
             body: (await response.text()) + `
                 const sample = window.LANDSCAPE.items.find((item) => !item.hidden);
                 window.LANDSCAPE.items = [
-                    { ...sample, name: "Я", analogs: ["A"], depends: [] },
-                    { ...sample, name: "A", analogs: ["Я"], depends: [] },
+                    { ...sample, name: "Я", roles: ["разработчик"], analogs: ["A"], depends: [] },
+                    { ...sample, name: "A", roles: ["администратор"], analogs: ["Я"], depends: [] },
                 ];`,
         });
     });
     await page.goto(new URL("graph.html", home).href);
-    await expect(page.locator("#graph-hint")).toHaveText("2 инструмента · 1 связь · 0 без связей");
+    const hint = page.locator("#graph-hint");
+    await expect(hint).toHaveText("2 инструмента · 1 связь · 0 без связей");
+    const filters = page.locator("#graph-filters");
+    await filters.getByRole("button", { name: "разработчик", exact: true }).click();
+    await expect(hint).toHaveText("1 инструмент · 0 связей · 1 без связей");
+    await filters.getByRole("button", { name: "Сбросить ✕", exact: true }).click();
+    await expect(hint).toHaveText("2 инструмента · 1 связь · 0 без связей");
+});
+
+const pathRole = (page, name) =>
+    page.locator("#path-tabs").getByRole("button", { name, exact: true });
+const pathCard = (page, name) =>
+    page.locator(".path-card").filter({
+        has: page.locator(".card__name").getByText(name, { exact: true }),
+    });
+
+test("Путь переносит роли с карты и обратно", async ({ page }) => {
+    await openHome(page);
+    await chip(page, "разработчик").click();
+    await page.getByRole("banner").getByRole("button", { name: "Меню" }).click();
+    await page
+        .getByRole("navigation", { name: "Меню" })
+        .getByRole("link", { name: "Путь", exact: true })
+        .click();
+
+    const developer = pathRole(page, "разработчик");
+    const administrator = pathRole(page, "администратор");
+    await expect(developer).toHaveAttribute("aria-pressed", "true");
+    await expect(administrator).toHaveAttribute("aria-pressed", "false");
+    await expect(pathCard(page, "SonarQube")).toBeVisible();
+    await expect(pathCard(page, "PostgreSQL")).toHaveCount(0);
+    await expect(pathCard(page, "Review Board")).toHaveCount(0);
+
+    await administrator.click();
+    await expect(administrator).toHaveAttribute("aria-pressed", "true");
+    await expect(pathCard(page, "PostgreSQL")).toBeVisible();
+    await expect(pathCard(page, "SonarQube")).toBeVisible();
+    expect(params(page).role.split(",").sort()).toEqual(
+        ["администратор", "разработчик"],
+    );
+
+    await developer.click();
+    await expect(pathCard(page, "SonarQube")).toHaveCount(0);
+    await page.goto(home);
+    await expect(chip(page, "администратор")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+    );
+    await expect(card(page, "PostgreSQL")).toBeVisible();
+    await expect(card(page, "SonarQube")).toHaveCount(0);
+});
+
+test("Путь считает освоенные аналоги одним пунктом и сохраняет прогресс", async ({
+    page,
+}) => {
+    const url = new URL("path.html", home);
+    url.searchParams.set("role", "разработчик");
+    await openHome(page, url.href, { role: ["администратор"] });
+
+    await expect(pathRole(page, "разработчик")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+    );
+    await expect(pathRole(page, "администратор")).toHaveAttribute(
+        "aria-pressed",
+        "false",
+    );
+    const github = pathCard(page, "GitHub Actions");
+    const gitlab = pathCard(page, "Gitlab CI");
+    const choice = page.locator(".path-choicegrp").filter({ has: github });
+    const githubKnown = github.getByRole("checkbox");
+    const gitlabKnown = gitlab.getByRole("checkbox");
+    const progress = page.locator("#path-done");
+    await expect(progress).toHaveText(/^0 из \d+$/);
+    const total = (await progress.textContent()).split(" из ")[1];
+
+    await expect(choice.locator(".path-choice")).toHaveText("На выбор");
+    await expect(choice.getByText("Gitlab CI", { exact: true })).toBeVisible();
+    await githubKnown.check();
+    await expect(progress).toHaveText(`1 из ${total}`);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await gitlabKnown.check();
+    await expect(progress).toHaveText(`1 из ${total}`);
+
+    await page.reload();
+    await expect(githubKnown).toBeChecked();
+    await expect(gitlabKnown).toBeChecked();
+    await expect(progress).toHaveText(`1 из ${total}`);
+    await githubKnown.uncheck();
+    await expect(progress).toHaveText(`1 из ${total}`);
+
+    await gitlab.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Gitlab CI" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Закрыть" }).click();
+
+    const reset = page.getByRole("button", { name: "сбросить", exact: true });
+    page.once("dialog", (confirmation) => confirmation.dismiss());
+    await reset.click();
+    await expect(gitlabKnown).toBeChecked();
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await reset.click();
+    await expect(progress).toHaveText(`0 из ${total}`);
+    await expect(gitlabKnown).not.toBeChecked();
+    await expect(reset).toBeHidden();
+
+    await pathRole(page, "разработчик").click();
+    await expect(pathCard(page, "SonarQube")).toBeVisible();
+    await expect(pathCard(page, "PostgreSQL")).toBeVisible();
+    expect(params(page)).not.toHaveProperty("role");
+});
+
+test("Онбординг применяет отборы и продолжает их знакомством с видами", async ({
+    page,
+}) => {
+    await page.addInitScript(() =>
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
+    );
+    await page.goto(home);
+    const roleTip = page.getByRole("dialog", { name: "Какая у тебя роль?" });
+    const role = roleTip.getByRole("button", { name: "разработчик", exact: true });
+    const roleChip = chip(page, "разработчик");
+    await expect(role).toBeFocused();
+    await roleChip.click();
+    await expect(role).toHaveAttribute("aria-pressed", "true");
+    await roleChip.click();
+    await expect(role).toHaveAttribute("aria-pressed", "false");
+    await role.click();
+
+    const contextTip = page.getByRole("dialog", { name: "Где работаешь?" });
+    await contextTip.getByRole("button", { name: "продукты", exact: true }).click();
+    await expect(contextTip).toBeHidden();
+    await expect.poll(() => params(page)).toEqual({
+        role: "разработчик",
+        context: "продукты",
+    });
+    await expect(roleChip).toBeFocused();
+
+    await page.reload();
+    const views = page.getByRole("dialog", { name: "Это не единственный вид" });
+    await expect(views).toContainText("«Путь», «Схема» и «Граф»");
+    await expect(views.getByRole("button", { name: "Понятно!" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(views).toBeHidden();
+    await page.reload();
+    await expect(page.locator(".onb")).toHaveCount(0);
+    await expect(roleChip).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Онбординг для нового посетителя не открывается на мобильном", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() =>
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
+    );
+    await page.goto(home);
+    await expect(card(page, "SonarQube")).toBeVisible();
+    await expect(page.locator(".onb")).toHaveCount(0);
 });

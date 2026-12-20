@@ -17,7 +17,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 "$SURVEY_SSH" \
 mv "$LIVE_TMP" "$LIVE_DATA"
 
 if ! curl -fsS http://127.0.0.1:8123/survey2026.html >/dev/null 2>&1; then
-    nohup python3 scripts/serve.py \
+    nohup python3 -m http.server 8123 --bind 127.0.0.1 --directory app \
         </dev/null >/private/tmp/landscape1c-survey-live.log 2>&1 &
     for _ in {1..20}; do
         curl -fsS http://127.0.0.1:8123/survey2026.html >/dev/null 2>&1 && break

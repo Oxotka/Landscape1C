@@ -15,7 +15,7 @@ test("Сборка запускает все этапы тем же Node.js да
     const dist = join(root, "dist");
     for (const dir of [scripts, app, dist]) mkdirSync(dir);
     writeFileSync(join(app, "index.html"), "публичная страница");
-    writeFileSync(join(app, "editor.html"), "локальный редактор");
+    writeFileSync(join(app, "survey2026-live.js"), "локальные агрегаты");
     mkdirSync(join(app, "tools"));
     writeFileSync(join(app, "tools", "card.html"), "карточка");
     writeFileSync(join(dist, "obsolete.html"), "устаревшая страница");
