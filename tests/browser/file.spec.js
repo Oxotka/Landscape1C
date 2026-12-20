@@ -72,3 +72,90 @@ test("Схема использует размеры SVG-логотипов бе
         page.locator('#scheme-wrap svg[viewBox="0 0 42 17"]').first(),
     ).toBeVisible();
 });
+
+async function openUpdates(page) {
+    await page.addInitScript(() =>
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
+    );
+    await page.goto(
+        pathToFileURL(resolve(__dirname, "../../app/updates.html")).href,
+    );
+}
+
+test("История раскрывает остальные события без повторения заголовков", async ({
+    page,
+}) => {
+    await openUpdates(page);
+    const rows = page.locator("#updates-list .update-row");
+    await expect(rows).toHaveCount(40);
+    const first = await rows.first().textContent();
+    const more = page.getByRole("button", { name: "Показать все" });
+    await more.click();
+    await expect(more).toBeHidden();
+    await expect(rows.first()).toHaveText(first);
+    expect(await rows.count()).toBeGreaterThan(40);
+    const months = await page.locator("#updates-list h2").allTextContents();
+    expect(new Set(months).size).toBe(months.length);
+});
+
+test("История ищет по синониму, применяет отборы и открывает карточку", async ({
+    page,
+}) => {
+    await openUpdates(page);
+    const search = page.locator("#updates-search");
+    const rows = page.locator("#updates-list .update-row");
+    const note = page.locator("#updates-fallback-note");
+    await search.fill("сонаркуб");
+    await expect(page.locator("#updates-search-top")).toHaveValue("сонаркуб");
+    const added = page.getByRole("button", { name: "Новые", exact: true });
+    const updated = page.getByRole("button", { name: "Обновленные", exact: true });
+    const maturity = page.getByRole("button", { name: "Изменения в зрелости" });
+    await added.click();
+    await expect(rows).toHaveCount(1);
+    await updated.click();
+    expect(await rows.count()).toBeGreaterThan(1);
+    await maturity.click();
+    await expect(note).toBeVisible();
+    await expect(updated).toHaveAttribute("aria-pressed", "true");
+    await maturity.click();
+    await expect(note).toBeHidden();
+
+    await rows.first().getByRole("button", { name: /^SonarQube/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "SonarQube" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Закрыть" }).click();
+    await search.fill("нет-такой-карточки-008");
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator("#updates-count")).toContainText(
+        "Изменений не найдено",
+    );
+    await expect(note).toBeHidden();
+});
+
+test("Мобильная история показывает причину скрытия, статус и дату", async ({
+    page,
+}) => {
+    await openUpdates(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const search = page.locator("#updates-search-top");
+    await expect(search).toHaveAttribute("placeholder", "Поиск");
+    await search.fill("Review Board");
+    await expect(page.locator("#updates-search")).toHaveValue("Review Board");
+    await page.getByRole("button", { name: "Скрытые", exact: true }).click();
+    const row = page.locator("#updates-list .update-row");
+    await expect(row).toHaveCount(1);
+    await expect(row.locator(".update-reason")).toContainText(
+        "По итогам опроса сообщества 2026",
+    );
+    const meta = row.getByRole("button", { name: "Сведения об изменении: Review Board" });
+    await meta.click();
+    await expect(meta).toHaveAttribute("aria-expanded", "true");
+    await expect(row.locator(".update-meta .update-badge")).toHaveText("Скрыт с карты");
+    await expect(row.locator("time")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(meta).toHaveAttribute("aria-expanded", "false");
+    await expect(meta).toBeFocused();
+    await meta.click();
+    await search.click();
+    await expect(meta).toHaveAttribute("aria-expanded", "false");
+});
