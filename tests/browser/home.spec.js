@@ -7,10 +7,20 @@ const { test, expect } = require("./coverage");
 let server;
 let home;
 
+// На странице несколько скриптов загружаются одновременно. Очередь соединений
+// и HTTP/1.1 нужны, чтобы локальный сервер успевал обслужить запросы Chromium.
+const staticServer = `
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer, test
+class BrowserTestServer(ThreadingHTTPServer):
+    request_queue_size = 64
+test(HandlerClass=SimpleHTTPRequestHandler, ServerClass=BrowserTestServer,
+     port=0, bind="127.0.0.1", protocol="HTTP/1.1")
+`;
+
 test.beforeAll(async () => {
     server = spawn(
         "python3",
-        ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"],
+        ["-u", "-c", staticServer],
         {
             cwd: resolve(__dirname, "../../app"),
             stdio: ["ignore", "pipe", "ignore"],
@@ -495,4 +505,76 @@ test("Онбординг для нового посетителя не откр�
     await page.goto(home);
     await expect(card(page, "SonarQube")).toBeVisible();
     await expect(page.locator(".onb")).toHaveCount(0);
+});
+
+test("После зума и перетаскивания граф открывает карточку выбранного узла", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    await page.route(/\/data\.js\?/, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+            response,
+            body: (await response.text()) + `
+                window.LANDSCAPE.items = ["SonarQube", "PostgreSQL"].map((name) => ({
+                    ...window.LANDSCAPE.items.find((item) => item.name === name),
+                    logo: null, analogs: [], depends: [],
+                }));`,
+        });
+    });
+    await page.addInitScript(() => {
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny");
+        const prototype = globalThis.CanvasRenderingContext2D.prototype;
+        const { clearRect, arc } = prototype;
+        globalThis.testGraphCircles = [];
+        prototype.clearRect = function (...args) {
+            if (this.canvas.id === "graph") globalThis.testGraphCircles = [];
+            return clearRect.apply(this, args);
+        };
+        prototype.arc = function (x, y, radius, ...rest) {
+            if (this.canvas.id === "graph") {
+                const matrix = this.getTransform();
+                const dpr = globalThis.devicePixelRatio || 1;
+                globalThis.testGraphCircles.push({
+                    x: (matrix.a * x + matrix.e) / dpr,
+                    y: (matrix.d * y + matrix.f) / dpr,
+                    radius: matrix.a * radius / dpr,
+                });
+            }
+            return arc.call(this, x, y, radius, ...rest);
+        };
+    });
+    await page.goto(new URL("graph.html", home).href);
+    const canvas = page.locator("#graph");
+    const dialog = page.getByRole("dialog");
+    const circles = () => page.evaluate(() => globalThis.testGraphCircles);
+    await expect.poll(async () => (await circles()).length).toBe(2);
+
+    const center = async (index) => {
+        const bounds = await canvas.boundingBox();
+        const point = (await circles())[index];
+        return { x: bounds.x + point.x, y: bounds.y + point.y };
+    };
+
+    await test.step("Масштабируем граф вокруг PostgreSQL", async () => {
+        const original = (await circles())[1].radius;
+        const start = await center(1);
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.wheel(0, -180);
+        await expect.poll(async () => (await circles())[1]?.radius).toBeGreaterThan(original);
+    });
+    await test.step("Перетаскиваем узел без открытия карточки", async () => {
+        const start = await center(1);
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(start.x + 55, start.y + 35, { steps: 8 });
+        await expect.poll(async () => (await center(1)).x).toBeGreaterThan(start.x + 35);
+        await page.mouse.up();
+        await expect(dialog).toBeHidden();
+    });
+    await test.step("Клик по новому месту открывает именно PostgreSQL", async () => {
+        const moved = await center(1);
+        await page.mouse.click(moved.x, moved.y);
+        await expect(dialog.getByRole("heading", { name: "PostgreSQL", exact: true })).toBeVisible();
+    });
 });
