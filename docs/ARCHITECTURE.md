@@ -10,15 +10,17 @@
 
 Версия Node.js задана в `.node-version` (24). Оба workflow на Ubuntu 24.04
 вызывают [общую action](../.github/actions/quality-gate/action.yml) после checkout
-с полной историей. Она выполняет `npm ci`, `npm run lint`, оба валидатора,
-регрессионные тесты и сборку сайта.
+с полной историей. Она выполняет `npm ci`, `npm run lint` и оба валидатора.
 
-`validate.yml` запускает `Project checks` и `Browser regressions` параллельно
-на PR в main, push в main и при ручном запуске. Единственный обязательный
-статус `Quality gate` успешен, когда оба задания успешны. Workflow получает
-только `contents: read`.
+`validate.yml` запускает `Project checks` (линтер, валидаторы и пробная сборка),
+`Node.js tests` (модульные и интеграционные тесты с порогом покрытия) и
+`Browser regressions` параллельно на PR в main, push в main и при ручном запуске.
+SonarQube Cloud читает LCOV двух тестовых заданий. `Quality gate` требует успеха
+всех трёх заданий и успешного анализа SonarQube, если он применим к запуску.
+Workflow получает только `contents: read`.
 
 `deploy.yml` запускается при push в main и вручную. Задание сборки с
-`contents: read` загружает `dist/` только после успешного гейта. Отдельное
+`contents: read` повторяет линтер, валидаторы, тесты Node.js и сборку до
+загрузки `dist/`. Отдельное
 задание с `pages: write` и `id-token: write` ожидает успешной сборки и
 публикует артефакт этого запуска в окружении `github-pages`.

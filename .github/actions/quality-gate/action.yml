@@ -1,5 +1,5 @@
-name: Run quality checks
-description: Install dependencies, check the project and build the public site
+name: Run project checks
+description: Install dependencies, lint JavaScript and validate project data
 runs:
   using: composite
   steps:
@@ -20,9 +20,3 @@ runs:
     - name: Validate survey bot
       shell: bash
       run: node bot/validate.js
-    - name: Run regression tests and check coverage
-      shell: bash
-      run: npm run test:coverage -- --ci
-    - name: Build public site
-      shell: bash
-      run: node scripts/build.js
