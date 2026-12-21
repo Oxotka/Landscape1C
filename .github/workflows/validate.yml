@@ -21,6 +21,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/quality-gate
+      - name: Build public site
+        run: node scripts/build.js
+
+  node_tests:
+    name: Node.js tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm ci
+      - name: Run Node.js tests and check coverage
+        run: npm run test:coverage -- --ci
       - name: Upload Node.js coverage
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -56,7 +75,7 @@ jobs:
   sonar:
     name: SonarQube Cloud
     runs-on: ubuntu-24.04
-    needs: [validate, browser]
+    needs: [validate, node_tests, browser]
     if: >-
       ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
           github.actor != 'dependabot[bot]' &&
@@ -88,17 +107,20 @@ jobs:
   gate:
     name: Quality gate
     runs-on: ubuntu-24.04
-    needs: [validate, browser, sonar]
+    needs: [validate, node_tests, browser, sonar]
     if: ${{ always() }}
     steps:
       - name: Require applicable checks to pass
         env:
           PROJECT_RESULT: ${{ needs.validate.result }}
+          NODE_TEST_RESULT: ${{ needs.node_tests.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           SONAR_RESULT: ${{ needs.sonar.result }}
         run: |
           echo "Project checks: $PROJECT_RESULT"
+          echo "Node.js tests: $NODE_TEST_RESULT"
           echo "Browser regressions: $BROWSER_RESULT"
           echo "SonarQube Cloud: $SONAR_RESULT"
-          test "$PROJECT_RESULT" = success && test "$BROWSER_RESULT" = success &&
+          test "$PROJECT_RESULT" = success && test "$NODE_TEST_RESULT" = success &&
+            test "$BROWSER_RESULT" = success &&
             { test "$SONAR_RESULT" = success || test "$SONAR_RESULT" = skipped; }

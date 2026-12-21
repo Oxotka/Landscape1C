@@ -24,6 +24,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/quality-gate
+      - name: Run Node.js tests and check coverage
+        run: npm run test:coverage -- --ci
+      - name: Build public site
+        run: node scripts/build.js
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:

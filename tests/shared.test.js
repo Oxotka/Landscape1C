@@ -3,7 +3,7 @@ const { test } = require("node:test");
 
 global.window = {};
 require("../app/shared.js");
-const { renderSchemeAssets, slugOf, surveyOf } = global.window.LandscapeUI;
+const { groupBySub, renderSchemeAssets, slugOf, sortItems, surveyOf } = global.window.LandscapeUI;
 const filters = global.window.LandscapeFilters;
 
 function useStorage(t, stored) {
@@ -90,6 +90,38 @@ test("Слаг карточки отбрасывает крайние разде
     assert.equal(slugOf("--- Схема / 1С ---"), "shema-1s");
     assert.equal(slugOf("SonarQube"), "sonarqube");
     assert.equal(slugOf("..."), "");
+});
+
+test("Карта и схема сортируют карточки по доступности, зрелости, происхождению, лицензии и названию", () => {
+    const base = {
+        availability: "доступен",
+        maturity: "базовое",
+        origin: "отечественное",
+        license: "open-source",
+    };
+    const cards = [
+        { ...base, name: "А 1", availability: "ограничен" },
+        { ...base, name: "А 2", maturity: "продвинутое" },
+        { ...base, name: "А 3", origin: "зарубежное" },
+        { ...base, name: "А 4", license: "бесплатное" },
+        { ...base, name: "Клиент 10" },
+        { ...base, name: "Клиент 2" },
+    ];
+    assert.deepEqual(cards.sort(sortItems).map(({ name }) => name), [
+        "Клиент 2", "Клиент 10", "А 4", "А 3", "А 2", "А 1",
+    ]);
+});
+
+test("Карточки без подкатегории выводятся первыми, остальные группы сохраняют порядок", () => {
+    const first = { name: "Первый", subcategory: "Плагины" };
+    const second = { name: "Второй", subcategory: "Анализ" };
+    const ungrouped = { name: "Без подкатегории" };
+    const last = { name: "Третий", subcategory: "Плагины" };
+    assert.deepEqual(groupBySub([first, second, ungrouped, last]), [
+        { sub: "", items: [ungrouped] },
+        { sub: "Плагины", items: [first, last] },
+        { sub: "Анализ", items: [second] },
+    ]);
 });
 
 test("Сбой шрифтов не отменяет первый проход или отрисовку логотипов", async (t) => {
