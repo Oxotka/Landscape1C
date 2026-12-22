@@ -1426,11 +1426,28 @@ a {
     background: var(--paper);
     border: 1px solid var(--ink);
 }
-/* в модалке — под «Зависимостями», числа в тултипе при наведении */
+/* В модалке полоса открывает показатели опроса. */
 .detail__srange {
-    height: 14px;
+    position: relative;
     margin: 4px 0 20px;
+}
+.detail__survey-toggle {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
     cursor: help;
+}
+.detail__survey-toggle .srange {
+    display: block;
+    height: 14px;
+}
+@media (pointer: coarse) {
+    .detail__survey-toggle {
+        min-height: 44px;
+        cursor: pointer;
+    }
 }
 /* на карточке доски — тонкая, между описанием и бейджами */
 .card__srange {
@@ -1450,13 +1467,22 @@ a {
     bottom: calc(100% + 10px);
     left: 0;
     z-index: 5;
-    min-width: 240px;
+    width: max-content;
+    min-width: min(240px, 100%);
+    max-width: 100%;
     padding: 10px 12px;
     background: var(--card, var(--paper));
     border: 1px solid var(--ink);
     font-size: 12px;
     line-height: 1.5;
     pointer-events: none;
+}
+.detail__stip.is-pinned {
+    pointer-events: auto;
+}
+.detail__stip.is-below {
+    top: calc(100% + 10px);
+    bottom: auto;
 }
 .detail__stip > div {
     display: flex;
