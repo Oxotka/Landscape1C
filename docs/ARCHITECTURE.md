@@ -21,6 +21,7 @@ SonarQube Cloud читает LCOV двух тестовых заданий. `Qua
 Из того же артефакта `Lighthouse CI report` аудирует главную, схему и страницу
 инструмента. Отчёт `lighthouse-reports` доступен в GitHub Actions отдельно от
 обязательного гейта.
+Общий результат публикует задание `Quality report`. [Где читать сводку и JSON](QUALITY.md).
 Workflow получает только `contents: read`.
 
 `deploy.yml` запускается при push в main и вручную. Задание сборки с

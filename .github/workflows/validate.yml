@@ -69,17 +69,6 @@ jobs:
           path: dist
       - name: Collect Lighthouse reports
         run: npm exec --yes --package=@lhci/cli@0.18.0 -- lhci autorun --failOnUploadFailure
-      - name: Summarize Lighthouse scores
-        run: |
-          {
-            echo '### Lighthouse · мобильный профиль'
-            echo '| Страница | Скорость | Доступность | Лучшие практики | SEO |'
-            echo '| --- | ---: | ---: | ---: | ---: |'
-            jq -r '.[] | select(.isRepresentativeRun) |
-              [(.url | sub("^https?://[^/]+"; "")),
-               (.summary | [.performance, .accessibility, .["best-practices"], .seo][] | . * 100 | round)] |
-              "| " + (map(tostring) | join(" | ")) + " |"' test-results/lighthouse/manifest.json
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Lighthouse reports
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -189,3 +178,29 @@ jobs:
           test "$PROJECT_RESULT" = success && test "$NODE_TEST_RESULT" = success &&
             test "$BROWSER_RESULT" = success && test "$DIST_SMOKE_RESULT" = success &&
             { test "$SONAR_RESULT" = success || test "$SONAR_RESULT" = skipped; }
+
+  report:
+    name: Quality report
+    runs-on: ubuntu-24.04
+    needs: [gate, validate, node_tests, browser, dist_smoke, sonar, lighthouse]
+    if: ${{ always() && !cancelled() }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download available reports
+        uses: actions/download-artifact@v8.0.2
+        continue-on-error: true
+        with:
+          pattern: "{node-coverage,browser-coverage,lighthouse-reports}"
+          path: quality-inputs
+      - name: Summarize quality results
+        env:
+          QUALITY_NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/quality-report.py
+      - name: Upload machine-readable report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: quality-report
+          path: quality-report.json
+          if-no-files-found: error
