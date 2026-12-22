@@ -67,6 +67,10 @@ test("Отчёт объединяет покрытие и представите
         audits: { "largest-contentful-paint": {} },
         categories: { accessibility: { auditRefs: [] } },
     });
+    save("lighthouse-reports/assertion-results.json", [
+        { passed: false, level: "error", url: "http://localhost:8123/", auditId: "http-status-code", values: [1, 0, 1] },
+        { passed: false, level: "warn", url: "http://localhost:8123/", auditId: "unused", values: [0] },
+    ]);
     const { json, summary } = publish();
     assert.equal(json.sha, "revision");
     assert.equal(json.runAttempt, 2);
@@ -78,6 +82,8 @@ test("Отчёт объединяет покрытие и представите
     assert.match(summary, /scheme.html.*81.*84.*100.*100.*2\.00 с/);
     assert.match(summary, /button-name/);
     assert.equal(json.lighthouse[1].lcpMs, null);
+    assert.deepEqual(json.lighthouseFailures, [{ path: "/", auditId: "http-status-code", failedRuns: 1 }]);
+    assert.match(summary, /http-status-code.*замеров: 1/);
 });
 
 test("Отчёт показывает сбой гейта даже без результатов измерений", (t) => {
@@ -88,6 +94,7 @@ test("Отчёт показывает сбой гейта даже без рез
     assert.equal(json.checks.sonar, "skipped");
     assert.deepEqual(json.lineCoverage, { node_tests: null, browser: null });
     assert.deepEqual(json.lighthouse, []);
+    assert.deepEqual(json.lighthouseFailures, []);
     assert.match(summary, /Quality gate \| failure/);
     assert.doesNotMatch(summary, /### Lighthouse/);
 });

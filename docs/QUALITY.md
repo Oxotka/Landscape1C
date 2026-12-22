@@ -11,6 +11,6 @@ gh run list --workflow validate.yml --branch main --status completed --limit 5
 gh run download RUN_ID -n quality-report -D /tmp/landscape-quality-RUN_ID
 ```
 
-Подставьте номер нужного прогона и прочитайте `quality-report.json`. `checks` содержит статусы заданий, `lineCoverage` — числа покрытых и учтённых строк, `lighthouse` — показатели и найденные проблемы по адресам страниц. `null` для покрытия и пустой список Lighthouse означают отсутствие данных в прогоне. `runUrl`, `runAttempt` и `sha` помогают проверить источник перед сравнением.
+Подставьте номер нужного прогона и прочитайте `quality-report.json`. `checks` содержит статусы заданий, `lineCoverage` — числа покрытых и учтённых строк, `lighthouse` — показатели представительных замеров, `lighthouseFailures` — обязательные аудиты, проваленные хотя бы в одном замере. `null` для покрытия и пустой список Lighthouse означают отсутствие данных в прогоне. `runUrl`, `runAttempt` и `sha` помогают проверить источник перед сравнением.
 
 Для деталей скачайте `lighthouse-reports` из того же прогона. Поле `report` указывает на JSON нужной страницы с конкретными элементами, а рядом лежит HTML-версия. При провале обязательного аудита подробности есть в `assertion-results.json`. Исходный замер для сравнения зафиксирован в [Spec Kit](../specs/011-public-build-quality/research.md#исходный-замер-lighthouse-в-github-actions).

@@ -50,6 +50,18 @@ function lighthousePages(directory) {
         });
 }
 
+function lighthouseFailures(directory) {
+    const file = join(directory, "assertion-results.json");
+    if (!existsSync(file)) return [];
+    return JSON.parse(readFileSync(file, "utf8"))
+        .filter(({ passed, level }) => !passed && level === "error")
+        .map(({ url, auditId, values }) => ({
+            path: new URL(url).pathname,
+            auditId,
+            failedRuns: values.filter((score) => score !== 1).length,
+        }));
+}
+
 function writeReport(directory, env) {
     const needs = JSON.parse(env.QUALITY_NEEDS);
     const input = join(directory, "quality-inputs");
@@ -64,6 +76,7 @@ function writeReport(directory, env) {
             browser: lineCoverage(join(input, artifacts.browser, "lcov.info")),
         },
         lighthouse: lighthousePages(join(input, artifacts.lighthouse)),
+        lighthouseFailures: lighthouseFailures(join(input, artifacts.lighthouse)),
         artifacts,
     };
     writeFileSync(join(directory, "quality-report.json"), JSON.stringify(report, null, 2) + "\n");
@@ -95,6 +108,12 @@ function writeReport(directory, env) {
             if (!accessibilityFindings.length) continue;
             const findings = accessibilityFindings.map(({ id }) => `\`${id}\``).join(", ");
             summary.push(`- \`${path}\` — ${findings}`);
+        }
+    }
+    if (report.lighthouseFailures.length) {
+        summary.push("", "### Проваленные обязательные аудиты", "");
+        for (const { path, auditId, failedRuns } of report.lighthouseFailures) {
+            summary.push(`- \`${path}\` — \`${auditId}\`, не прошли замеров: ${failedRuns}`);
         }
     }
     summary.push("", `[Артефакты прогона](${report.runUrl}#artifacts) · JSON для агентов — \`quality-report\`.`, "");

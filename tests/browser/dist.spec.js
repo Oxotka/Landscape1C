@@ -53,6 +53,23 @@ test.describe("Мобильная карта в WebKit", () => {
             await expect(page).not.toHaveURL(/tool=/);
         });
     });
+
+    test("У мобильной кнопки схемы есть доступное имя и она открывает форматы", async ({ page }) => {
+        const response = await page.goto("/scheme.html");
+        expect(response.status()).toBe(200);
+        await expect(page.getByRole("main").locator("svg")).toBeVisible();
+
+        const downloads = page.locator("#topbar-dl");
+        const button = downloads.getByRole("button", { name: "Скачать схему", exact: true });
+        const svg = downloads.getByRole("button", { name: "SVG", exact: true });
+        await expect(svg).toBeHidden();
+        await button.tap();
+        await expect(button).toHaveAttribute("aria-expanded", "true");
+        await expect(svg).toBeVisible();
+        await button.tap();
+        await expect(button).toHaveAttribute("aria-expanded", "false");
+        await expect(svg).toBeHidden();
+    });
 });
 
 test("Собранная схема скачивается в WebKit как SVG", async ({ page }) => {
