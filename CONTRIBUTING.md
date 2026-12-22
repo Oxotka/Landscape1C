@@ -60,6 +60,10 @@ ESLint проверяет синтаксис и обращения к необъ
 
 Для локального запуска браузерных тестов и отчёта покрытия используйте
 [инструкцию этапа 007](specs/007-critical-scenario-coverage/quickstart.md).
+Отдельное задание `Built site · WebKit` проверяет собранный `dist/` и входит в
+Quality gate. `Lighthouse CI report` сохраняет измерения по трём страницам.
+Команды локального запуска и путь к отчёту есть в
+[инструкции этапа 011](specs/011-public-build-quality/quickstart.md).
 
 ### Покрытие и SonarQube
 

@@ -6,7 +6,8 @@
     "test:browser": "playwright test",
     "test:coverage": "node scripts/coverage.js",
     "test:browser:coverage": "BROWSER_COVERAGE=1 playwright test && node tests/browser/coverage-report.js",
-    "pretest:browser:coverage": "node -e \"require('node:fs').rmSync('coverage/browser-raw', { recursive: true, force: true })\""
+    "pretest:browser:coverage": "node -e \"require('node:fs').rmSync('coverage/browser-raw', { recursive: true, force: true })\"",
+    "test:dist": "playwright test --config playwright.dist.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
