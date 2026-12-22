@@ -120,11 +120,15 @@
                 : `<div data-k="${k}"><span>${label}${hint ? ` <em>${hint}</em>` : ""}</span><b>${val}%</b></div>`;
         const surveyBar =
             sv && sv.used !== null
-                ? `<div class="srange detail__srange">
-          <span class="sr-known" style="width:${sv.known}%"></span>
-          <span class="sr-used" style="width:${sv.used}%"></span>
-          ${sv.loyal !== null ? `<span class="sr-tick" style="left:${(sv.used * sv.loyal) / 100}%"></span>` : ""}
-          <div class="detail__stip" hidden>
+                ? `<div class="detail__srange">
+          <button type="button" class="detail__survey-toggle" aria-label="Показатели опроса" aria-expanded="false" aria-controls="detail-survey-stats">
+            <span class="srange" aria-hidden="true">
+              <span class="sr-known" style="width:${sv.known}%"></span>
+              <span class="sr-used" style="width:${sv.used}%"></span>
+              ${sv.loyal !== null ? `<span class="sr-tick" style="left:${(sv.used * sv.loyal) / 100}%"></span>` : ""}
+            </span>
+          </button>
+          <div id="detail-survey-stats" class="detail__stip" hidden>
             ${sLine("known", "Слышали или работали", sv.known)}
             ${sLine("used", "Работали", sv.used)}
             ${sLine("loyal", "Взяли бы снова", sv.loyal, `ответов: ${sv.loyalN}`)}
@@ -194,18 +198,40 @@
         // Полоса опроса: тултип при наведении, подсветка метрики под курсором
         // (геометрия как на витрине: у риски широкая зона попадания ±7px).
         // На тач-экранах наведения нет — тултип переключается тапом по полосе.
-        const srange = dlg.querySelector(".detail__srange");
+        const body = dlg.querySelector(".detail__body");
+        body.onclick = null;
+        body.onkeydown = null;
+        const srange = body.querySelector(".detail__srange");
         if (srange) {
             const stip = srange.querySelector(".detail__stip");
+            const toggle = srange.querySelector(".detail__survey-toggle");
+            const track = toggle.querySelector(".srange");
+            let pinned = false;
+            const show = (visible) => {
+                stip.hidden = !visible;
+                stip.classList.toggle("is-pinned", visible && pinned);
+                toggle.setAttribute("aria-expanded", String(visible));
+                if (visible) {
+                    const bar = toggle.getBoundingClientRect();
+                    const viewport = scroll.getBoundingClientRect();
+                    const above = bar.top - viewport.top;
+                    const below = viewport.bottom - bar.bottom;
+                    stip.classList.toggle(
+                        "is-below",
+                        above < stip.offsetHeight + 10 && below > above,
+                    );
+                }
+            };
             const hi = (k) =>
                 stip
                     .querySelectorAll("[data-k]")
                     .forEach((d) =>
                         d.classList.toggle("is-hi", d.dataset.k === k),
                     );
-            srange.addEventListener("mousemove", (e) => {
-                stip.hidden = false;
-                const r = srange.getBoundingClientRect();
+            toggle.addEventListener("pointermove", (e) => {
+                if (e.pointerType !== "mouse" || pinned) return;
+                if (stip.hidden) show(true);
+                const r = track.getBoundingClientRect();
                 const x = e.clientX - r.left;
                 const xpc = (x / r.width) * 100;
                 let k = null;
@@ -218,13 +244,25 @@
                 else if (xpc <= sv.known) k = "known";
                 hi(k);
             });
-            srange.addEventListener("mouseleave", () => (stip.hidden = true));
-            if (matchMedia("(pointer: coarse)").matches)
-                srange.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    stip.hidden = !stip.hidden;
-                    hi(null);
-                });
+            toggle.addEventListener("pointerleave", (e) => {
+                if (e.pointerType === "mouse" && !pinned) show(false);
+            });
+            toggle.addEventListener("click", () => {
+                pinned = !pinned;
+                show(pinned);
+                hi(null);
+            });
+            body.onclick = (e) => {
+                if (srange.contains(e.target)) return;
+                pinned = false;
+                show(false);
+            };
+            body.onkeydown = (e) => {
+                if (e.key !== "Escape" || stip.hidden) return;
+                e.preventDefault();
+                pinned = false;
+                show(false);
+            };
         }
         // Шапка схлопывается при прокрутке. Гистерезис (24/4) + запас по
         // переполнению, иначе схлопывание само убирает скролл и шапка дергается
