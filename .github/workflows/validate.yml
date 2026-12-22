@@ -51,7 +51,7 @@ jobs:
       - uses: ./.github/actions/dist-smoke
 
   lighthouse:
-    name: Lighthouse CI report
+    name: Lighthouse CI
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -67,9 +67,21 @@ jobs:
         with:
           name: public-site
           path: dist
-      - name: Collect Lighthouse reports
+      - name: Collect and check Lighthouse reports
         run: npm exec --yes --package=@lhci/cli@0.18.0 -- lhci autorun --failOnUploadFailure
+      - name: Require measurements for all configured pages
+        run: |
+          jq -e --slurpfile config lighthouserc.json '
+            def path: sub("^https?://[^/]+"; "");
+            $config[0].ci.collect as $collect |
+            (map(.url | path) | sort) ==
+            ([$collect.url[] | path as $url | range($collect.numberOfRuns) | $url] | sort)
+          ' test-results/lighthouse/manifest.json
+      - name: Save assertion results with the reports
+        if: ${{ !cancelled() && hashFiles('test-results/lighthouse/manifest.json') != '' && hashFiles('.lighthouseci/assertion-results.json') != '' }}
+        run: cp .lighthouseci/assertion-results.json test-results/lighthouse/
       - name: Upload Lighthouse reports
+        if: ${{ !cancelled() && hashFiles('test-results/lighthouse/manifest.json') != '' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: lighthouse-reports
@@ -159,7 +171,7 @@ jobs:
   gate:
     name: Quality gate
     runs-on: ubuntu-24.04
-    needs: [validate, node_tests, browser, dist_smoke, sonar]
+    needs: [validate, node_tests, browser, dist_smoke, sonar, lighthouse]
     if: ${{ always() }}
     steps:
       - name: Require applicable checks to pass
@@ -169,14 +181,17 @@ jobs:
           BROWSER_RESULT: ${{ needs.browser.result }}
           DIST_SMOKE_RESULT: ${{ needs.dist_smoke.result }}
           SONAR_RESULT: ${{ needs.sonar.result }}
+          LIGHTHOUSE_RESULT: ${{ needs.lighthouse.result }}
         run: |
           echo "Project checks: $PROJECT_RESULT"
           echo "Node.js tests: $NODE_TEST_RESULT"
           echo "Browser regressions: $BROWSER_RESULT"
           echo "Built site · WebKit: $DIST_SMOKE_RESULT"
           echo "SonarQube Cloud: $SONAR_RESULT"
+          echo "Lighthouse CI: $LIGHTHOUSE_RESULT"
           test "$PROJECT_RESULT" = success && test "$NODE_TEST_RESULT" = success &&
             test "$BROWSER_RESULT" = success && test "$DIST_SMOKE_RESULT" = success &&
+            test "$LIGHTHOUSE_RESULT" = success &&
             { test "$SONAR_RESULT" = success || test "$SONAR_RESULT" = skipped; }
 
   report:
