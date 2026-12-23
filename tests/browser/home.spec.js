@@ -578,3 +578,76 @@ test("После зума и перетаскивания граф открыв�
         await expect(dialog.getByRole("heading", { name: "PostgreSQL", exact: true })).toBeVisible();
     });
 });
+
+test("Схема сохраняет перестановки и откатывает прерванный жест", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.addInitScript(() =>
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
+    );
+    await page.goto(new URL("scheme.html", home).href);
+    const poster = page.locator("#scheme-wrap > svg");
+    const blocks = poster.locator(".scheme-blk");
+    const categories = poster.locator(".scheme-blk").first().locator(".scheme-cat");
+    await expect(blocks.first()).toBeVisible();
+
+    const names = (items, attribute) => items.evaluateAll(
+        (elements, key) => elements.map((element) => element.getAttribute(key)),
+        attribute,
+    );
+    const drag = async (from, to) => {
+        await from.scrollIntoViewIfNeeded();
+        const start = await from.boundingBox();
+        const end = await to.boundingBox();
+        await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(end.x + end.width * 0.75, end.y + end.height / 2, { steps: 8 });
+    };
+    const storage = (key) => page.evaluate(
+        (name) => JSON.parse(globalThis.localStorage.getItem(name)),
+        key,
+    );
+
+    await test.step("Переставляем категорию и проверяем порядок после перезагрузки", async () => {
+        const original = await names(categories, "data-cat");
+        const block = await blocks.first().getAttribute("data-b");
+        const headers = categories.locator(".scheme-cat-bar > rect");
+        await drag(headers.nth(0), headers.nth(1));
+        await expect(poster.locator("#schemeDropHint")).toBeAttached();
+        await page.mouse.up();
+        const expected = [original[1], original[0], ...original.slice(2)];
+        await expect.poll(() => names(categories, "data-cat")).toEqual(expected);
+        expect((await storage("schemeCatOrder"))[block]).toEqual(expected);
+        await page.reload();
+        await expect.poll(() => names(categories, "data-cat")).toEqual(expected);
+
+        await drag(headers.nth(0), headers.nth(1));
+        await expect(poster.locator("#schemeDropHint")).toBeAttached();
+        await page.dispatchEvent("body", "pointercancel");
+        await page.mouse.up();
+        await expect(poster.locator("#schemeDropHint")).toHaveCount(0);
+        await expect.poll(() => names(categories, "data-cat")).toEqual(expected);
+        expect((await storage("schemeCatOrder"))[block]).toEqual(expected);
+    });
+
+    await test.step("Переставляем блок и проверяем сохранённые полки", async () => {
+        const original = await names(blocks, "data-b");
+        const headers = blocks.locator(".scheme-blk-bar > rect");
+        await drag(headers.nth(0), headers.nth(1));
+        await expect(poster.locator("#schemeDropHint")).toBeAttached();
+        await page.mouse.up();
+        const expected = [original[1], original[0], ...original.slice(2)];
+        await expect.poll(() => names(blocks, "data-b")).toEqual(expected);
+        const shelves = await storage("schemeShelves");
+        expect(shelves.flat()).toEqual(expected);
+        await page.reload();
+        await expect.poll(() => names(blocks, "data-b")).toEqual(expected);
+
+        await page.locator("#scheme-toggles").getByRole("button", { name: "портрет" }).click();
+        const portraitOrder = await names(blocks, "data-b");
+        await drag(headers.nth(0), headers.nth(1));
+        await page.mouse.up();
+        await expect(poster.locator("#schemeDropHint")).toHaveCount(0);
+        expect(await names(blocks, "data-b")).toEqual(portraitOrder);
+        expect(await storage("schemeShelves")).toEqual(shelves);
+    });
+});
