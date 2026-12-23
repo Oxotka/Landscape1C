@@ -579,6 +579,41 @@ test("После зума и перетаскивания граф открыв�
     });
 });
 
+test("Показатели опроса закрепляются по клику и закрываются при нажатии мимо", async ({
+    page,
+}) => {
+    await openHome(page, home + "?tool=unica");
+    const toggle = page.getByRole("button", { name: "Показатели опроса" });
+    const stats = page.locator("#detail-survey-stats");
+    await toggle.hover();
+    await expect(stats).toBeVisible();
+    await toggle.click();
+    await page.getByRole("heading", { name: "Unica", exact: true }).hover();
+    await expect(stats).toBeVisible();
+    await page.getByRole("heading", { name: "Unica", exact: true }).click();
+    await expect(stats).toBeHidden();
+});
+
+test.describe("Модалка на телефоне", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 650 } });
+
+    test("Тап по полосе открывает показатели опроса", async ({ page }) => {
+        await openHome(page, home + "?tool=unica");
+        const toggle = page.getByRole("button", { name: "Показатели опроса" });
+        const stats = page.locator("#detail-survey-stats");
+        await expect(stats).toBeHidden();
+        await toggle.tap();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await expect(stats).toContainText("Работали");
+        await expect(stats).toBeInViewport({ ratio: 1 });
+        await toggle.tap();
+        await expect(stats).toBeHidden();
+        await toggle.tap();
+        await page.getByRole("heading", { name: "Unica", exact: true }).tap();
+        await expect(stats).toBeHidden();
+    });
+});
+
 test("Схема сохраняет перестановки и откатывает прерванный жест", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.addInitScript(() =>
