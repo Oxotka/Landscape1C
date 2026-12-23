@@ -43,3 +43,6 @@ bot/RUNBOOK.local.md
 # Локальные результаты браузерных тестов
 /test-results/
 /coverage/
+
+# Локальные замеры Lighthouse CI
+/.lighthouseci/

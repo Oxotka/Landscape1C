@@ -47,7 +47,7 @@
     --card: #28211e; /* карточки, шапки категорий, модалка */
     --sidebar: #211c19; /* фон сайдбара */
     --ink: #dcd0bc; /* основной текст — молочный, не бело-белый */
-    --ink-soft: #8a7f76; /* приглушённый текст */
+    --ink-soft: #9c9086; /* приглушённый текст */
     --line: #3a312c; /* тонкие разделители */
     --line-strong: #c8b89a; /* сильные границы (тёплый светлый) */
     --card-line: #3a312c; /* границы карточек */
@@ -838,7 +838,7 @@ a {
     font-size: 11px;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #999;
+    color: var(--ink-soft);
 }
 .reset {
     font-size: 11px;
@@ -925,7 +925,7 @@ a {
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 1.5px;
-    color: #999;
+    color: var(--ink-soft);
     line-height: 1;
 }
 .cat__name {
@@ -939,7 +939,7 @@ a {
 .cat__num {
     margin-left: auto;
     font-size: 11px;
-    color: #999;
+    color: var(--ink-soft);
 }
 
 /* ── Подкатегория: нумерованный подзаголовок 01.1 / 01.2 ── */
@@ -954,7 +954,7 @@ a {
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 2px;
-    color: #777;
+    color: var(--ink-soft);
     /* липнет вплотную под шапкой категории; ее высота плавает (имя в 1-2 строки),
        поэтому офсет меряет app.js и кладет в --subtop на .cat */
     position: sticky;
@@ -1023,7 +1023,7 @@ a {
     border: 1px solid var(--line);
     font-size: 14px;
     font-weight: 700;
-    color: #bbb;
+    color: var(--ink-soft);
 }
 
 /* правая колонка — название, описание, бейджи */
@@ -1044,7 +1044,7 @@ a {
 }
 .card__desc {
     font-size: 12px;
-    color: #888;
+    color: var(--ink-soft);
     line-height: 1.5;
 }
 .card__meta {
@@ -1102,7 +1102,7 @@ a {
 .badge--ghost {
     /* происхождение/лицензия/роли/контекст — только рамка */
     background: transparent;
-    color: #888;
+    color: var(--ink-soft);
     border-color: var(--edge);
 }
 

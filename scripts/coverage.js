@@ -140,6 +140,7 @@ try {
             "--test-coverage-include=" + join(root, "bot/render-logos.js"),
             "--test-coverage-include=" + join(root, "scripts/repostats.js"),
             "--test-coverage-include=" + join(root, "scripts/linkcheck.js"),
+            "--test-coverage-include=" + join(root, "scripts/quality-report.js"),
             "--test-reporter=dot",
             "--test-reporter-destination=stdout",
             "--test-reporter=lcov",

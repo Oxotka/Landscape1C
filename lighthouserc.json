@@ -1,0 +1,25 @@
+{
+  "ci": {
+    "collect": {
+      "staticDistDir": "./dist",
+      "url": [
+        "http://localhost/",
+        "http://localhost/scheme.html",
+        "http://localhost/tools/sonarqube.html"
+      ],
+      "numberOfRuns": 3
+    },
+    "assert": {
+      "assertions": {
+        "http-status-code": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+        "button-name": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+        "landmark-one-main": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+        "color-contrast": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./test-results/lighthouse"
+    }
+  }
+}

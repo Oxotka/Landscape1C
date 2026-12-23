@@ -1097,6 +1097,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = btnClass + " scheme-dd__btn scheme-dl-btn";
+        if (withIcon) btn.setAttribute("aria-label", "Скачать схему");
         btn.innerHTML =
             (withIcon ? SHARE_ICON : "") +
             '<span class="scheme-dl-text">Скачать</span>';

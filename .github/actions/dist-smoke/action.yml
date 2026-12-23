@@ -1,0 +1,11 @@
+name: Test the built site
+description: Check the dist artifact in WebKit
+runs:
+  using: composite
+  steps:
+    - name: Install WebKit and system dependencies
+      shell: bash
+      run: npx playwright install --with-deps webkit
+    - name: Run WebKit smoke tests against dist
+      shell: bash
+      run: npm run test:dist
