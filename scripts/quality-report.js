@@ -55,10 +55,12 @@ function lighthouseFailures(directory) {
     if (!existsSync(file)) return [];
     return JSON.parse(readFileSync(file, "utf8"))
         .filter(({ passed, level }) => !passed && level === "error")
-        .map(({ url, auditId, values }) => ({
+        .map(({ url, auditId, values, operator, expected }) => ({
             path: new URL(url).pathname,
             auditId,
-            failedRuns: values.filter((score) => score !== 1).length,
+            failedRuns: values.filter((value) =>
+                value === null || (operator === "<=" ? value > expected : value < expected),
+            ).length,
         }));
 }
 

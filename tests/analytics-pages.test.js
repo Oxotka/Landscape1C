@@ -20,7 +20,7 @@ test("публичные страницы не запускают встроен
     pages.forEach((name) => {
         const html = fs.readFileSync(path.join(root, "app", name), "utf8");
         assert.doesNotMatch(html, /mc\.yandex\.ru/, name);
-        assert.match(html, /<script src="\/?analytics\.js\?v=/, name);
+        assert.match(html, /<script (?:defer )?src="\/?analytics\.js\?v=/, name);
     });
 });
 
