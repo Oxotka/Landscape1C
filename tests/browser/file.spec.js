@@ -165,9 +165,16 @@ test("Схема меняет ориентацию и экспортирует �
     page,
 }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.addInitScript(() =>
-        globalThis.localStorage.setItem("landscapeAnalytics", "deny"),
-    );
+    const logo = await readFile(resolve(__dirname, "../../app/logos/1c.png"), "base64");
+    await page.addInitScript((encodedLogo) => {
+        globalThis.localStorage.setItem("landscapeAnalytics", "deny");
+        const fetch = globalThis.fetch;
+        globalThis.fetch = (url, options) => url === "logos/1c.png"
+            ? Promise.resolve(new Response(Uint8Array.fromBase64(encodedLogo), {
+                headers: { "Content-Type": "image/png" },
+            }))
+            : fetch(url, options);
+    }, logo);
     await page.goto(
         pathToFileURL(resolve(__dirname, "../../app/scheme.html")).href,
     );
@@ -178,6 +185,8 @@ test("Схема меняет ориентацию и экспортирует �
     await toggles.getByRole("button", { name: "разработчик", exact: true }).click();
     await expect(poster).toContainText("SonarQube");
     await expect(poster).not.toContainText("PostgreSQL");
+    await expect(poster.locator('image[data-logo-file="1c.png"]').first())
+        .toHaveAttribute("xlink:href", /^blob:/);
 
     const portrait = toggles.getByRole("button", { name: "портрет", exact: true });
     const landscapeBox = await poster.getAttribute("viewBox");
@@ -207,6 +216,10 @@ test("Схема меняет ориентацию и экспортирует �
             const text = content.toString();
             expect(text).toContain("SonarQube");
             expect(text).not.toContain("PostgreSQL");
+            if (label === "SVG") {
+                expect(text).toContain('xlink:href="data:image/png;base64,');
+                expect(text).not.toContain('xlink:href="blob:');
+            }
         }
     }
 

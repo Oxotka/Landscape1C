@@ -26,7 +26,7 @@
         );
     })();
     const hiddenBlocks = new Set(); // блоки, скрытые из схемы (чекбоксы «Блоки»)
-    const logoCache = {}; // file -> dataURI | null
+    const logoCache = {}; // file -> inline SVG / raster image / null
     let qrCode = null; // инлайн-QR для шапки постера (грузится с логотипами)
     // Ориентация постера: ландшафт / портрет; на мобильном по умолчанию
     // портрет — широкий лист на узком экране нечитаем
@@ -205,7 +205,7 @@
 
     // ── Предзагрузка логотипов ────────────────
     // SVG встраиваем инлайн (как вложенный <svg> — чтобы открывался в Illustrator),
-    // растровые — data-URI в <image>. Возвращает {type:"svg",viewBox,inner} | {type:"img",uri} | null
+    // Для растра экран использует Blob URL, а экспорт встраивает data URI.
     function processSVG(text, prefix) {
         const doc = new DOMParser().parseFromString(text, "image/svg+xml");
         const root = doc.querySelector("svg");
@@ -311,7 +311,9 @@
                 fr.onerror = () => r(null);
                 fr.readAsDataURL(blob);
             });
-            return uri ? { type: "img", uri } : null;
+            return uri
+                ? { type: "img", uri, url: URL.createObjectURL(blob) }
+                : null;
         } catch (e) {
             return null;
         }
@@ -759,7 +761,7 @@
                     );
                 } else if (lg && lg.type === "img") {
                     o.push(
-                        `<image x="${lx}" y="${ly}" width="${logoSz}" height="${logoSz}" xlink:href="${lg.uri}" preserveAspectRatio="xMidYMid meet"${flt}/>`,
+                        `<image x="${lx}" y="${ly}" width="${logoSz}" height="${logoSz}" xlink:href="${lg.url}" data-logo-file="${esc(it.logo)}" preserveAspectRatio="xMidYMid meet"${flt}/>`,
                     );
                 } else if (it.logo && !logosReady) {
                     // лого еще грузится — пульсирующий плейсхолдер на его месте
@@ -930,7 +932,18 @@
     }
     function currentSVGString() {
         const el = wrap.querySelector("svg");
-        return el ? new XMLSerializer().serializeToString(el) : null;
+        if (!el) return null;
+        const copy = el.cloneNode(true);
+        copy.querySelectorAll("[data-logo-file]").forEach((image) => {
+            const file = image.getAttribute("data-logo-file");
+            image.setAttributeNS(
+                "http://www.w3.org/1999/xlink",
+                "xlink:href",
+                logoCache[file].uri,
+            );
+            image.removeAttribute("data-logo-file");
+        });
+        return new XMLSerializer().serializeToString(copy);
     }
     function exportSVG() {
         const str = currentSVGString();
