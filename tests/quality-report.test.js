@@ -68,7 +68,8 @@ test("Отчёт объединяет покрытие и представите
         categories: { accessibility: { auditRefs: [] } },
     });
     save("lighthouse-reports/assertion-results.json", [
-        { passed: false, level: "error", url: "http://localhost:8123/", auditId: "http-status-code", values: [1, 0, 1] },
+        { passed: false, level: "error", url: "http://localhost:8123/", auditId: "http-status-code", operator: ">=", expected: 1, values: [1, 0, 1] },
+        { passed: false, level: "error", url: "http://localhost:8123/", auditId: "largest-contentful-paint", operator: "<=", expected: 3000, values: [2800, 3300, 3400] },
         { passed: false, level: "warn", url: "http://localhost:8123/", auditId: "unused", values: [0] },
     ]);
     const { json, summary } = publish();
@@ -82,7 +83,10 @@ test("Отчёт объединяет покрытие и представите
     assert.match(summary, /scheme.html.*81.*84.*100.*100.*2\.00 с/);
     assert.match(summary, /button-name/);
     assert.equal(json.lighthouse[1].lcpMs, null);
-    assert.deepEqual(json.lighthouseFailures, [{ path: "/", auditId: "http-status-code", failedRuns: 1 }]);
+    assert.deepEqual(json.lighthouseFailures, [
+        { path: "/", auditId: "http-status-code", failedRuns: 1 },
+        { path: "/", auditId: "largest-contentful-paint", failedRuns: 2 },
+    ]);
     assert.match(summary, /http-status-code.*замеров: 1/);
 });
 

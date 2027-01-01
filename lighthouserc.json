@@ -10,12 +10,22 @@
       "numberOfRuns": 3
     },
     "assert": {
-      "assertions": {
-        "http-status-code": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
-        "button-name": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
-        "landmark-one-main": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
-        "color-contrast": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }]
-      }
+      "assertMatrix": [
+        {
+          "assertions": {
+            "http-status-code": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+            "button-name": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+            "landmark-one-main": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+            "color-contrast": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://localhost(?::[0-9]+)?/$",
+          "assertions": {
+            "largest-contentful-paint": ["error", { "maxNumericValue": 3500, "aggregationMethod": "median" }]
+          }
+        }
+      ]
     },
     "upload": {
       "target": "filesystem",
