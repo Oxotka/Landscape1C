@@ -76,6 +76,8 @@ test("Собранная схема скачивается в WebKit как SVG"
     const response = await page.goto("/scheme.html");
     expect(response.status()).toBe(200);
     await expect(page.locator("#scheme-wrap > svg")).toContainText("SonarQube");
+    await expect(page.locator("#scheme-wrap image[data-logo-file]").first())
+        .toHaveAttribute("xlink:href", /^blob:/);
 
     const formats = page.locator("#bar-dl");
     await formats.getByRole("button", { name: "Скачать", exact: true }).click();
@@ -87,4 +89,6 @@ test("Собранная схема скачивается в WebKit как SVG"
     const svg = await readFile(await download.path(), "utf8");
     expect(svg).toContain("<svg");
     expect(svg).toContain("SonarQube");
+    expect(svg).toMatch(/xlink:href="data:image\//);
+    expect(svg).not.toContain('xlink:href="blob:');
 });
